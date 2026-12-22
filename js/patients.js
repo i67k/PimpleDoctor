@@ -1,24 +1,18 @@
-// Every patient is a set of numbers fed into the procedural face (face.js) and
-// the character builder (character.js). Nothing here is a loaded asset.
-const base = {
-  skin: '#e9a98a', flush: '#d9583f', deep: '#b8402c', eye: '#5b8f6a', brow: '#4a2c20', lip: '#c4574e',
-  noseLen: 1, noseW: 1, noseDrop: 0, tip: 1, ala: 1, jaw: 1, cheek: 1, browR: 1, chin: 1, eyeR: 1, eyeGap: 1,
-  ear: 'round', top: 'turban', cloth: '#f4efe2', cloth2: '#e2574c', hair: '#4a2c20',
-};
+// The twelve patients: a scanned head shape each (assets/face), everything else is painted by these numbers.
+const base = { skin: '#d9a184', lip: '#b0605a', eye: '#6b7f4d', brow: '#4a2f20', browK: 1, hair: 'none', hairC: '#3b2618', hat: null, cloth: '#e9e4d8', cloth2: '#d9574a', shirt: '#5f7f8c', age: 0, blood: 1, mel: 1, freckles: 0, stubble: 0, stubbleC: '#2c1d16', acne: 0.25, oil: 0.5, voice: 1, more: 1 };
 const P = (id, name, o) => ({ ...base, id, name, ...o });
-
 export const PATIENTS = [
-  P('bruno', 'Bruno', { noseLen: 1.1, tip: 1.12, top: 'turban', cloth: '#f6f0df', cloth2: '#e2574c' }),
-  P('lotte', 'Lotte', { skin: '#f3c1a4', flush: '#e5705c', eye: '#4a86b8', brow: '#a3552a', lip: '#d4626a', tip: .92, noseLen: .85, cheek: 1.12, jaw: .92, top: 'buns', hair: '#c4622d', cloth: '#ffd45c', cloth2: '#ffffff', freckles: 1 }),
-  P('amadou', 'Amadou', { skin: '#7a4a33', flush: '#8a2f22', deep: '#8f3018', eye: '#5a3720', brow: '#1d1210', lip: '#8a4038', noseW: 1.2, ala: 1.18, tip: 1.05, jaw: 1.04, top: 'band', hair: '#1a1210', cloth: '#49b6a6', cloth2: '#ffffff' }),
-  P('gerda', 'Gerda', { skin: '#edb79f', eye: '#7b8fa6', brow: '#d8d2cc', lip: '#cf4a5a', noseLen: 1.28, noseDrop: .07, tip: .95, chin: 1.2, jaw: .95, top: 'curls', hair: '#e8e3dd', cloth: '#b58be0', cloth2: '#ffffff', glasses: '#c43d4b' }),
-  P('olaf', 'Olaf der Oger', { skin: '#86ab4d', flush: '#a8652f', deep: '#6d8a1f', eye: '#d6952a', brow: '#3b4a1c', lip: '#647f35', noseW: 1.25, tip: 1.22, ala: 1.2, jaw: 1.22, browR: 1.4, chin: 1.2, eyeR: .88, ear: 'point', top: 'horns', tusks: 1, cloth: '#8b5e3c', cloth2: '#5e3d25' }),
-  P('priya', 'Priya', { skin: '#a96b45', flush: '#a83c2a', deep: '#a33b1c', eye: '#3f2a1c', brow: '#1c1213', lip: '#a63d4a', noseLen: 1.05, tip: .92, eyeR: 1.08, top: 'turban', cloth: '#ff8a5c', cloth2: '#ffd45c' }),
-  P('xylo', 'Xylo', { skin: '#8fa7dc', flush: '#8455c9', deep: '#5a4bd0', eye: '#f0c23c', brow: '#4a5aa8', lip: '#6d6fc4', noseLen: .8, noseW: 1.15, tip: 1.15, jaw: .82, chin: .85, eyeR: 1.25, eyeGap: 1.08, browR: .8, ear: 'fin', top: 'antenna', cloth: '#e8f3f5', cloth2: '#ff7a59' }),
-  P('haruto', 'Haruto', { skin: '#eebb94', eye: '#3a261c', brow: '#17131a', lip: '#c65f58', noseW: 1.06, tip: 1.02, cheek: 1.1, top: 'spikes', hair: '#1c1822', cloth: '#ff5c5c', cloth2: '#ffffff' }),
-  P('vlad', 'Graf Porula', { skin: '#cfd0d6', flush: '#a0506c', deep: '#a02a48', eye: '#d1343f', brow: '#15131b', lip: '#8a2f46', noseLen: 1.35, noseDrop: .05, noseW: .85, tip: .88, jaw: .86, chin: 1.25, ear: 'point', top: 'widow', hair: '#17151d', fangs: 1, cloth: '#7d1530', cloth2: '#17151d' }),
-  P('rosa', 'Rosa Rüssel', { skin: '#f2a3ab', flush: '#e0566e', deep: '#e04a5c', eye: '#5a87b0', brow: '#c96a78', lip: '#d8657a', noseLen: 1.15, noseW: 1.35, tip: 1.38, ala: .8, cheek: 1.25, jaw: 1.1, ear: 'flop', top: 'bow', cloth: '#7cc7e8', cloth2: '#ffffff' }),
-  P('yuki', 'Yuki der Yeti', { skin: '#7cc3d8', flush: '#4e78c0', deep: '#2f8bb0', eye: '#2b5f8f', brow: '#ffffff', lip: '#4f94b4', noseW: 1.18, tip: 1.2, jaw: 1.15, browR: 1.3, cheek: 1.1, top: 'fur', hair: '#f4f8fb', cloth: '#ff6b57', cloth2: '#ffffff' }),
-  P('koenig', 'König Knolle', { skin: '#e59a78', flush: '#cc3f33', eye: '#4e6fae', brow: '#8a5a2c', lip: '#b84a46', noseLen: 1.38, tip: 1.42, ala: 1.25, noseW: 1.25, cheek: 1.2, jaw: 1.08, top: 'crown', hair: '#a86d33', cloth: '#b3263a', cloth2: '#fff6e0', moustache: '#a86d33' }),
+  P('thomas', 'Thomas', { skin: '#e3ac8e', lip: '#b9635b', eye: '#6f8a57', brow: '#43372f', hair: 'spiky', hairC: '#54483f', shirt: '#f1efe9', print: 'clock', acne: 1, blood: 1.25, oil: 0.8, stubble: 0.12, stubbleC: '#4a3d34', more: 1.35, voice: 1.1 }),
+  P('sandrito', 'Sandrito', { skin: '#c58a63', lip: '#a05850', eye: '#5a371f', brow: '#1f1410', browK: 1.25, hair: 'boxer', hairC: '#1a1210', earring: 1, shirt: '#2f5d50', stubble: 0.45, acne: 0.4, oil: 0.7 }),
+  P('gerd', 'Gerd', { skin: '#dc9a80', lip: '#ad635b', eye: '#6d8496', brow: '#8d8276', hair: 'short', hairC: '#a39b90', age: 1, blood: 1.6, stubble: 0.55, stubbleC: '#a29a90', acne: 0.15, oil: 0.75, shirt: '#3f5272', voice: 0.85 }),
+  P('gesell', 'Gesell', { skin: '#e8b69c', lip: '#bd6c66', eye: '#5c8fb5', brow: '#b08a55', browK: 0.8, hair: 'short', hairC: '#c9a467', freckles: 0.45, acne: 0.55, stubble: 0.2, stubbleC: '#a87f4c', shirt: '#8b3d3d', voice: 1.05 }),
+  P('lotte', 'Lotte', { skin: '#ecbfa6', lip: '#c4686a', eye: '#4d80a8', brow: '#9a5a30', browK: 0.5, hair: 'short', hairC: '#a4633a', hat: 'turban', cloth: '#f2c14b', freckles: 1, acne: 0.35, shirt: '#fff8ea', voice: 1.5 }),
+  P('amadou', 'Amadou', { skin: '#7b4b33', lip: '#7d4640', eye: '#3a2114', brow: '#120c0a', hair: 'short', hairC: '#120d0b', hat: 'band', cloth: '#2f9c8c', stubble: 0.3, stubbleC: '#0c0807', acne: 0.3, blood: 0.6, oil: 0.9, shirt: '#e5b04a' }),
+  P('gerda', 'Gerda', { skin: '#e2b19b', lip: '#b8494f', eye: '#75899a', brow: '#b5aca2', browK: 0.4, hair: 'short', hairC: '#d3ccc2', hat: 'turban', cloth: '#a98bd0', age: 1.25, blood: 1.2, acne: 0.1, oil: 0.3, shirt: '#ffffff', voice: 1.35 }),
+  P('priya', 'Priya', { skin: '#a8704c', lip: '#94504d', eye: '#3a2316', brow: '#17100e', browK: 0.55, hair: 'short', hairC: '#17100e', hat: 'turban', cloth: '#e8794f', acne: 0.35, blood: 0.8, oil: 0.6, shirt: '#f4ead6', voice: 1.4 }),
+  P('haruto', 'Haruto', { skin: '#e0ad86', lip: '#b5655c', eye: '#33211a', brow: '#17131a', hair: 'spiky', hairC: '#17131a', acne: 0.5, shirt: '#c94f3d', voice: 1.05 }),
+  P('rosa', 'Rosa', { skin: '#dba487', lip: '#b34a50', eye: '#4b6f4d', brow: '#3a231a', browK: 0.55, hair: 'short', hairC: '#4a2c20', hat: 'cap', cloth: '#86bdd6', blood: 1.5, acne: 0.4, age: 0.45, shirt: '#e8dfd0', voice: 1.45 }),
+  P('yuki', 'Yuki', { skin: '#ecc3a3', lip: '#c26a68', eye: '#3a261c', brow: '#241a18', browK: 0.5, hat: 'band', hair: 'short', hairC: '#1b1517', cloth: '#f3a6b5', acne: 0.45, shirt: '#ffffff', voice: 1.5 }),
+  P('bruno', 'Bruno', { skin: '#d28f73', lip: '#a35a54', eye: '#7a6a45', brow: '#5d3f2a', browK: 1.35, hair: 'short', hairC: '#5d3f2a', hat: 'cap', cloth: '#5fae9f', age: 0.75, blood: 1.85, stubble: 0.7, acne: 0.35, oil: 1, shirt: '#3a3f46', more: 1.2, voice: 0.72 }),
 ];
 export const patientById = (id) => PATIENTS.find((p) => p.id === id) || PATIENTS[0];

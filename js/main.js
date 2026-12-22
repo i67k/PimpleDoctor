@@ -55,9 +55,9 @@ const yesterday = () => dayKey(new Date(Date.now() - 864e5));
 function career() {
   const got = (i) => store.stars[PATIENTS[i].id] || 0;
   show('career', topbar(t('career'), () => home(true)), h('ol.patients', {}, PATIENTS.map((p, i) => {
-    const open = i === 0 || got(i - 1) > 0;
-    return h('li', {}, h('button.patient', { type: 'button', 'aria-disabled': open ? null : 'true', css: { '--skin': p.skin, '--cloth': p.cloth, '--cloth2': p.cloth2, '--eye': p.eye, '--flush': p.flush, '--nose': p.tip * p.noseW }, onclick: () => { snd.unlock(); snd.click(); if (!open) return toast(t('locked')); startCareer(i); } },
-      h('span.mug', { 'aria-hidden': 'true' }, h('i.e'), h('i.e'), h('i.n'), h('i.m'), !open && h('span.lk', {}, icon('lock'))), h('b', {}, p.name), open ? stars(got(i)) : null, open && store.best[p.id] ? h('small', {}, t('best', { n: num(store.best[p.id]) })) : null));
+    const open = i < 4 || got(i - 1) > 0; // the first four are always there
+    return h('li', {}, h('button.patient', { type: 'button', 'aria-disabled': open ? null : 'true', onclick: () => { snd.unlock(); snd.click(); if (!open) return toast(t('locked')); startCareer(i); } },
+      h('span.mug', { 'aria-hidden': 'true' }, h('img', { src: `img/patients/${p.id}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), !open && h('span.lk', {}, icon('lock'))), h('b', {}, p.name), open ? stars(got(i)) : null, open && store.best[p.id] ? h('small', {}, t('best', { n: num(store.best[p.id]) })) : null));
   })));
 }
 const startCareer = (i) => solo({ mode: 'career', level: i, patients: [PATIENTS[i].id], ix: i });

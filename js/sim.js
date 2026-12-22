@@ -4,10 +4,10 @@ import { makeRng, clamp } from './util.js';
 import { findSpot } from './face.js';
 
 export const TYPES = {
-  bh: { r: 0.04, pts: 10, fever: 1 },
-  pim: { r: 0.085, pts: 60, ok: 25, fever: 3 },
-  cyst: { r: 0.13, pts: 50, ok: 25, kill: 200, hp: 5, fever: 3 },
-  gold: { r: 0.045, pts: 100, fever: 5, life: 5 },
+  bh: { r: 0.031, pts: 10, fever: 1 },
+  pim: { r: 0.066, pts: 60, ok: 25, fever: 3 },
+  cyst: { r: 0.11, pts: 50, ok: 25, kill: 200, hp: 5, fever: 3 },
+  gold: { r: 0.036, pts: 100, fever: 5, life: 5 },
 };
 export const SWEET = [0.68, 0.93];     // the green zone of a pimple
 export const COMBO_TIME = 3.2;         // seconds until a combo runs out
@@ -34,7 +34,7 @@ export const MODES = {
 
 export class Match {
   /**
-   * @param {object} o mode, seed, level (0..), patients: ordered faces
+   * @param {object} o mode, seed, level (0..), patients: ordered ids, more: blemish factor by id
    * @param {(ev:object)=>void} emit
    */
   constructor(o, emit) {
@@ -44,7 +44,7 @@ export class Match {
     this.bl = new Map(); this.nextId = 1; this.players = new Map(); this.over = false;
     this.patientIx = 0; this.goldIn = 9 + this.rng() * 6; this.pause = 0;
   }
-  get face() { return this.o.faces[this.patientIx % this.o.faces.length]; }
+  get face() { return this.o.patients[this.patientIx % this.o.patients.length]; }
 
   addPlayer(id) {
     if (!this.players.has(id)) this.players.set(id, { id, score: 0, combo: 0, best: 0, pops: 0, perfect: 0, ouch: 0, fever: 0, feverLeft: 0, last: -99 });
@@ -52,13 +52,13 @@ export class Match {
   }
   removePlayer(id) { this.players.delete(id); }
 
-  start() { this.emit({ t: 'wave', wave: 0, face: this.face.p.id, bl: this.spawnWave() }); }
+  start() { this.emit({ t: 'wave', wave: 0, face: this.face, bl: this.spawnWave() }); }
 
   waveSpec() {
-    const w = this.wave, lv = this.o.level || 0, extra = Math.max(0, this.players.size - 1);
+    const w = this.wave, lv = this.o.level || 0, extra = Math.max(0, this.players.size - 1), more = this.o.more?.[this.face] || 1;
     return {
-      bh: Math.min(38, 17 + w * 2 + lv + extra * 4),
-      pim: Math.min(10, 3 + Math.floor(w * 0.8 + lv * 0.35) + extra),
+      bh: Math.min(38, Math.round((17 + w * 2 + lv) * (1 + (more - 1) / 2)) + extra * 4),
+      pim: Math.min(12, Math.round((3 + Math.floor(w * 0.8 + lv * 0.35)) * more ** 2) + extra),
       cyst: (w % 3 === 2 || (lv >= 4 && w % 2 === 1)) ? 1 : 0,
     };
   }
@@ -118,7 +118,7 @@ export class Match {
     for (const id of [...this.bl.keys()]) this.bl.delete(id);
     if (c.swap) this.patientIx++;
     this.pause = c.swap ? 2.2 : 1.1; // the clock is stopped while the next wave comes in
-    this.emit({ t: 'clear', by: pid, n: this.cleared, time, pts: c.clearPts, next: this.face.p.id, scores: this.scores() });
+    this.emit({ t: 'clear', by: pid, n: this.cleared, time, pts: c.clearPts, next: this.face, scores: this.scores() });
   }
   scores() { return [...this.players.values()].map((p) => [p.id, p.score, p.combo, Math.round((p.feverLeft > 0 ? 1 : p.fever / FEVER_NEED) * 100) / 100]); }
 
@@ -126,7 +126,7 @@ export class Match {
     if (this.over) return;
     if (this.pause > 0) {
       this.pause -= dt;
-      if (this.pause <= 0) this.emit({ t: 'wave', wave: this.wave, face: this.face.p.id, bl: this.spawnWave() });
+      if (this.pause <= 0) this.emit({ t: 'wave', wave: this.wave, face: this.face, bl: this.spawnWave() });
       return;
     }
     this.time += dt; this.left -= dt;
@@ -149,7 +149,7 @@ export class Match {
     this.emit({ t: 'end', cleared: this.cleared, players: [...this.players.values()].map((p) => ({ id: p.id, score: p.score, best: p.best, pops: p.pops, perfect: p.perfect, ouch: p.ouch })).sort((a, b) => b.score - a.score) });
   }
   snapshot() {
-    return { mode: this.o.mode, left: Number.isFinite(this.left) ? this.left : -1, wave: this.wave, cleared: this.cleared, face: this.face.p.id, paused: this.pause > 0,
+    return { mode: this.o.mode, left: Number.isFinite(this.left) ? this.left : -1, wave: this.wave, cleared: this.cleared, face: this.face, paused: this.pause > 0,
       bl: [...this.bl.values()].map((b) => [b.id, b.type, ...b.pos, b.s, b.hp]), scores: this.scores() };
   }
 }

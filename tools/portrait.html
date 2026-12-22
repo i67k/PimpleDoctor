@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Portraits</title><style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import { Stage } from '../js/stage.js'; import { patientById } from '../js/patients.js';
+const st = new Stage(document.getElementById('c')); st.lockRes = true;
+window.shot = async (id) => {
+  await st.setPatient(patientById(id), false); st.char.mood('calm', 99); const clock = id === 'thomas'; st.view.zoom = st.view.tzoom = clock ? 2.0 : 1.62; st.view.shiftY = st.view.tshiftY = clock ? -0.1 : 0; // show the shirt print
+  for (let i = 0; i < 40; i++) { st.char.blinkIn = 9; st.update(1 / 30, [0, 0.25]); } st.render(0.01);
+  const o = document.createElement('canvas'); o.width = o.height = 320; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(st.r.domElement, 0, 0, 320, 320); return o.toDataURL('image/webp', 0.84);
+};
+</script>

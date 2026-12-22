@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Match, Bot, judge, multOf, COMBO_TIME, FEVER_TIME, TYPES, MAX_BLEMISHES } from '../js/sim.js';
-import { makeFace, findSpot } from '../js/face.js';
+import { findSpot } from '../js/face.js';
 import { PATIENTS } from '../js/patients.js';
 import { makeRng } from '../js/util.js';
 
-const faces = PATIENTS.slice(0, 3).map(makeFace);
+const patients = PATIENTS.slice(0, 3).map((p) => p.id);
 function setup(mode = 'duel', extra = {}) {
   const ev = [];
-  const m = new Match({ mode, seed: 7, faces, ...extra }, (e) => ev.push(e));
+  const m = new Match({ mode, seed: 7, patients, ...extra }, (e) => ev.push(e));
   m.addPlayer('a'); m.addPlayer('b'); m.start();
   return { m, ev, first: (type) => [...m.bl.values()].find((b) => b.type === type) };
 }
@@ -18,13 +18,13 @@ test('timing window of a pimple', () => {
   assert.equal(judge(0.97), 1); assert.equal(judge(1.01), -1);
 });
 
-test('every patient has room for a full wave, always on allowed skin', () => {
+test('every patient has room for a full wave', () => {
   for (const p of PATIENTS) {
-    const f = makeFace(p), rng = makeRng(3), taken = [];
-    for (let i = 0; i < 46; i++) {
-      const r = i < 10 ? TYPES.pim.r : TYPES.bh.r, q = findSpot(f, rng, r, taken);
+    const rng = makeRng(3), taken = [];
+    for (let i = 0; i < 48; i++) {
+      const r = i < 12 ? TYPES.pim.r : TYPES.bh.r, q = findSpot(p.id, rng, r, taken);
       assert.ok(q, `${p.id} ran out of space at ${i}`);
-      assert.ok(f.allowed(q)); assert.ok(Math.abs(f.sdf(...q)) < 0.01);
+      assert.ok(q[2] > 0.1 && Math.abs(q[0]) < 1, 'on the front of the face');
       taken.push({ pos: q, r });
     }
   }
@@ -61,9 +61,9 @@ test('fever doubles points and ends', () => {
 });
 
 test('team: clearing a face adds time and brings the next patient', () => {
-  const { m, ev } = setup('team'); const t = m.left, old = m.face.p.id;
+  const { m, ev } = setup('team'); const t = m.left, old = m.face;
   for (const id of [...m.bl.keys()]) m.claim('a', id, 2);
-  assert.ok(ev.some((e) => e.t === 'clear')); assert.ok(m.left > t); assert.notEqual(m.face.p.id, old);
+  assert.ok(ev.some((e) => e.t === 'clear')); assert.ok(m.left > t); assert.notEqual(m.face, old);
   const left = m.left; m.tick(1); assert.equal(m.left, left, 'clock is stopped between patients');
   m.tick(2); assert.equal(ev.at(-1).t, 'wave'); assert.ok(m.bl.size > 10);
 });

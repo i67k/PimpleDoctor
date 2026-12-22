@@ -2,8 +2,7 @@
 // the Match; everybody else sends claims and receives its events.
 import { Net, NetError } from './net.js';
 import { Match, Bot, MAX_PLAYERS } from './sim.js';
-import { makeFace } from './face.js';
-import { PATIENTS, patientById } from './patients.js';
+import { PATIENTS } from './patients.js';
 import { makeRng, randomSeed } from './util.js';
 
 const CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -18,7 +17,7 @@ export const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u
 export class Referee {
   constructor(o, emit) { // o: mode, seed, level, patients(ids), players[{id,bot}], cd
     this.o = o; this.emit = emit;
-    this.match = new Match({ mode: o.mode, seed: o.seed, level: o.level, faces: o.patients.map((id) => makeFace(patientById(id))) }, emit);
+    this.match = new Match({ mode: o.mode, seed: o.seed, level: o.level, patients: o.patients, more: Object.fromEntries(PATIENTS.map((p) => [p.id, p.more])) }, emit);
     this.bots = []; for (const p of o.players) { this.match.addPlayer(p.id); if (p.bot) this.bots.push(new Bot(p.id, this.match, 0.25 + Math.random() * 0.45, makeRng(randomSeed()))); }
     this.cd = o.cd ?? 3; this.cdT = 0; this.sync = 0; this.live = false; this.paused = false; this.last = performance.now();
     this.timer = setInterval(() => this.step(), 40);

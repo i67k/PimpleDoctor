@@ -2,11 +2,11 @@
 import * as T from '../vendor/three.min.js';
 import { Skin, MAX_MARKS, MAX_PRESS } from './skin.js';
 import { Character } from './character.js';
-import { makeFace, buildHeadArrays } from './face.js';
+import { Face, shared, person } from './model.js';
 import { Noodles, Beads, Particles } from './fx.js';
 import { clamp, damp } from './util.js';
 
-const RINGS = 170, SEGS = 232;
+const DIR = new URL('../assets/face/', import.meta.url).href;
 
 /** Studio light as an environment map, built from a few glowing panels. */
 function studioEnv(renderer) {
@@ -46,48 +46,48 @@ export class Stage {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.dpr = Math.min(2, window.devicePixelRatio || 1); this.slow = 0;
-    const s = this.scene = new T.Scene(); s.environment = studioEnv(r); s.environmentIntensity = 0.62;
+    const s = this.scene = new T.Scene(); s.environment = studioEnv(r); s.environmentIntensity = 0.5;
     this.cam = new T.PerspectiveCamera(26, 1, 0.5, 40);
-    const key = this.key = new T.DirectionalLight('#fff0dc', 2.5); key.position.set(-2.6, 3.6, 5.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.04;
-    Object.assign(key.shadow.camera, { left: -1.7, right: 1.7, top: 2, bottom: -1.7, near: 2, far: 12 }); s.add(key);
-    const rim = new T.DirectionalLight('#8ff0dd', 1.5); rim.position.set(4, 1.5, -2.5); s.add(rim);
-    const rim2 = new T.DirectionalLight('#ffb27a', 1.1); rim2.position.set(-4.5, 0.4, -1.6); s.add(rim2);
+    const key = this.key = new T.DirectionalLight('#fff1e2', 2.35); key.position.set(-3.6, 3.5, 4.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4; key.shadow.bias = -0.0006; key.shadow.normalBias = 0.04;
+    Object.assign(key.shadow.camera, { left: -2.8, right: 2.8, top: 2.2, bottom: -4.2, near: 0.5, far: 15 }); s.add(key);
+    const rim = new T.DirectionalLight('#bfeee6', 0.75); rim.position.set(4, 1.5, -2.5); s.add(rim);
+    const rim2 = new T.DirectionalLight('#ffc9a0', 0.7); rim2.position.set(-4.5, 0.4, -1.6); s.add(rim2);
     this.bg = backdrop(); s.add(this.bg);
     this.root = new T.Group(); s.add(this.root);
-    this.skin = new Skin(); this.noodles = new Noodles(this.root); this.parts = new Particles(this.root);
+    this.skin = new Skin(Math.min(8, r.capabilities.getMaxAnisotropy())); this.noodles = new Noodles(this.root); this.parts = new Particles(this.root);
     this.plugs = new Beads(this.root, 70, { roughness: 0.3 });
     this.heads = new Beads(this.root, 60, { roughness: 0.16, emissive: '#6b4a10', emissiveIntensity: 0.35 });
     this.view = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, zoom: 1, tzoom: 1, shiftX: 0, tshiftX: 0, shiftY: 0, tshiftY: 0 };
     this.shake = 0; this.fever = 0; this.feverOn = false; this.pulse = 0; this.clean = 0; this.cleanT = 0; this.time = 0; this.turn = 0; this.nudge = new T.Vector2();
-    this.cache = new Map(); this.char = null; this.face = null; this.wantKey = null;
-    try { this.worker = new Worker(new URL('./face-worker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = (e) => this.cache.get(e.data.key)?.done(e.data.a); this.worker.onerror = () => { this.worker = null; for (const c of this.cache.values()) c.fallback?.(); }; } catch { this.worker = null; }
+    this.cache = new Map(); this.char = null; this.face = null; this.wantKey = null; this.jobs = new Map();
+    try { this.worker = new Worker(new URL('./face-worker.js', import.meta.url), { type: 'module' }); this.worker.onmessage = ({ data: m }) => { const j = this.jobs.get(m.key); this.jobs.delete(m.key); m.error ? j?.no(new Error(m.error)) : j?.ok(m.d); }; this.worker.onerror = () => { this.worker = null; for (const j of this.jobs.values()) j.local(); this.jobs.clear(); }; } catch { this.worker = null; }
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
     const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false);
     this.cam.aspect = w / h; const t = Math.tan((this.cam.fov * Math.PI) / 360);
     // keep the working area (brows to chin, cheek to cheek) in frame
-    this.dist = Math.max(1.24 / t, 0.88 / (t * this.cam.aspect)) + 0.75; this.cam.updateProjectionMatrix(); this.bg.userData.u.uAsp.value = w / h;
+    this.dist = Math.max(1.02 / t, 0.86 / (t * this.cam.aspect)) + 0.7; this.cam.updateProjectionMatrix(); this.bg.userData.u.uAsp.value = w / h;
   }
-  /** Builds head geometry off the main thread; resolves to the raw arrays. */
+  job(id) { return new Promise((ok, no) => { const local = () => (id ? person(DIR, id) : shared(DIR)).then(ok, no); if (!this.worker) return local(); const key = id + ':' + Math.random(); this.jobs.set(key, { ok, no, local }); this.worker.postMessage({ key, dir: DIR, id }); }); }
+  /** Loads and refines a head off the main thread. */
   prepare(patient) {
-    const key = patient.id; if (this.cache.has(key)) return this.cache.get(key).promise;
-    const c = {}; this.cache.set(key, c); if (this.cache.size > 5) { const old = this.cache.keys().next().value; if (old !== this.wantKey && old !== key) this.cache.delete(old); }
-    c.promise = new Promise((res) => { c.done = (a) => { c.fallback = null; res(a); }; c.fallback = () => c.done(buildHeadArrays(makeFace(patient), RINGS, SEGS)); if (this.worker) this.worker.postMessage({ key, patient, rings: RINGS, segs: SEGS }); else setTimeout(() => c.fallback?.(), 0); });
-    return c.promise;
+    const key = patient.id; if (this.cache.has(key)) return this.cache.get(key);
+    if (this.cache.size > 4) { const old = [...this.cache.keys()].find((k) => k !== this.wantKey && k !== key); this.cache.delete(old); }
+    this.base ||= this.job(null); const p = Promise.all([this.job(key), this.base, this.skin.ready]).then(([d, base]) => ({ d, base })); p.catch(() => this.cache.delete(key)); this.cache.set(key, p); return p;
   }
   async setPatient(patient, spin = true) {
-    if (this.char?.p === patient) return; this.wantKey = patient.id;
-    const a = await this.prepare(patient); if (this.wantKey !== patient.id || this.char?.p === patient) return;
-    const old = this.char; this.skin.set(patient); this.face = makeFace(patient);
-    this.char = new Character(patient, this.face, { pos: a.pos.slice(), nor: a.nor.slice(), info: a.info.slice(), idx: a.idx.slice() }, this.skin); this.root.add(this.char.group);
+    if (this.char?.p === patient) { this.wantKey = patient.id; return; } this.wantKey = patient.id;
+    const { d, base } = await this.prepare(patient); if (this.wantKey !== patient.id || this.char?.p === patient) return;
+    const old = this.char; this.skin.set(patient); this.face = new Face(patient, d);
+    this.char = new Character(patient, this.face, d, base, this.skin); this.root.add(this.char.group);
     if (old) { this.root.remove(old.group); old.dispose(); }
     if (spin && old) this.turn = 1; this.clean = 0;
   }
   /** Displacement of the skin at a head-space point, mirrors the vertex shader. */
   heightAt(p) {
     const u = this.skin.u; let h = 0;
-    for (let i = 0; i < MAX_PRESS; i++) { const f = u.uForce.value[i]; if (f < 0.004) continue; const c = u.uPress.value[i], a = u.uAxis.value[i], g = (s, R) => { const x = p.x - c.x - a.x * s, y = p.y - c.y - a.y * s, z = p.z - c.z - a.z * s; return Math.exp((-2 * (x * x + y * y + z * z)) / (R * R)); }; h += f * (0.045 * g(0, 0.12) - 0.05 * (g(1, 0.125) + g(-1, 0.125))); }
+    for (let i = 0; i < MAX_PRESS; i++) { const f = u.uForce.value[i]; if (f < 0.004) continue; const c = u.uPress.value[i], a = u.uAxis.value[i], g = (s, R) => { const x = p.x - c.x - a.x * s, y = p.y - c.y - a.y * s, z = p.z - c.z - a.z * s; return Math.exp((-2 * (x * x + y * y + z * z)) / (R * R)); }; h += f * (0.036 * g(0, 0.1) - 0.05 * (g(1, 0.115) + g(-1, 0.115))); }
     return h;
   }
   setPress(i, p, axis, f) { const u = this.skin.u; if (p) { u.uPress.value[i].copy(p); u.uAxis.value[i].copy(axis); } u.uForce.value[i] = f; }
@@ -97,7 +97,7 @@ export class Stage {
   pick(cx, cy) {
     if (!this.face) return null; const o = new T.Vector3(), d = new T.Vector3((cx / innerWidth) * 2 - 1, 1 - (cy / innerHeight) * 2, 0.5).unproject(this.cam);
     o.copy(this.cam.position); d.sub(o).normalize(); const inv = new T.Matrix4().copy(this.root.matrixWorld).invert(); o.applyMatrix4(inv); d.transformDirection(inv);
-    const h = this.face.raycast(o.toArray(), d.toArray()); if (!h) return null; const n = this.face.normal(...h); return { pos: new T.Vector3(...h), n: new T.Vector3(...n) };
+    const h = this.face.raycast(o.toArray(), d.toArray()); if (!h) return null; const n = this.face.normal(h[0], h[1]); return { pos: new T.Vector3(...h), n: new T.Vector3(...n) };
   }
   toScreen(p) { const v = p.clone().applyMatrix4(this.root.matrixWorld).project(this.cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; }
   right() { return new T.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion).applyQuaternion(this.root.quaternion.clone().invert()); }
