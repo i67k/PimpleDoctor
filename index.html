@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PimpleDoctor</title>
+<meta name="description" content="Das 3D-Quetschspiel im Browser: Mitesser rausdrücken, Kombos sammeln und mit Freunden am selben Gesicht spielen. Kostenlos, ohne Anmeldung.">
+<meta name="theme-color" content="#0f3b39">
+<meta property="og:title" content="PimpleDoctor">
+<meta property="og:description" content="Mitesser rausdrücken, Kombos sammeln, mit Freunden am selben Gesicht spielen. Kostenlos im Browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://i67k.github.io/PimpleDoctor/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/bagel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="vendor/three.min.js">
+</head>
+<body>
+<canvas id="c" aria-label="PimpleDoctor"></canvas>
+<div id="hud" hidden></div>
+<div id="fx" aria-hidden="true"></div>
+<main id="ui"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>PimpleDoctor braucht JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
