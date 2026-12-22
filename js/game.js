@@ -113,7 +113,7 @@ export class Play {
     // squeeze
     let work = 0; const R = st.feverOn ? 0.2 : 0.135, tg = this.target;
     if (tg && down && can) {
-      tg.charge += dt / (tg.type === 'cyst' ? 0.95 : 1.15); work = 1; if (Math.random() < dt * 5) st.char.mood('wince', 0.3); if (tg.charge > 1) this.ouch(tg);
+      tg.charge += dt / (tg.type === 'cyst' ? 0.95 : 1.15); work = 1; if (Math.random() < dt * 5) st.char.mood('wince', 0.3); if (tg.charge >= 1) { tg.charge = 0; this.target = null; this.fresh = tg.type === 'cyst'; this.claim(tg, 1); } // held to the end: it always pops
     } else if (tg && !down && P.down) { this.release(false); P.down = true; }
     const pops = []; for (const b of this.bl.values()) {
       b.born += dt; b.sore = Math.max(0, b.sore - dt); b.kick = damp(b.kick, 0, 9, dt); if (b.born < 0) continue;

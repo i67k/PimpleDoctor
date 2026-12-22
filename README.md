@@ -7,7 +7,7 @@ Ein 3D-Spiel für den Browser: Mitesser und Pickel ausdrücken, allein oder zusa
 ## So geht's
 
 - **Mitesser** (schwarz): gedrückt halten, bis alles raus ist. Du kannst beim Halten weiterwischen.
-- **Pickel** (gelb): halten und im grünen Bereich loslassen. Zu lang tut weh.
+- **Pickel** (gelb): gedrückt halten, bis er platzt. Loslassen im grünen Bereich gibt Extrapunkte.
 - **Goldpore**: schnell sein, bevor sie zugeht.
 - Eine lange Kombo bringt dich in den Modus „Locked in“.
 
