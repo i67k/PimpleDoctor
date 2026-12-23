@@ -3,29 +3,30 @@
 import { makeRng, clamp } from './util.js';
 import { findSpot } from './face.js';
 
-export const TOOLS = ['steam', 'pin', 'loop', 'twz', 'strip', 'vac', 'wipe', 'cream'];
+export const TOOLS = ['hand', 'steam', 'pin', 'loop', 'twz', 'strip', 'vac', 'wipe', 'cream'];
 /** r: size, pts: perfect, ok: decent, hp: squeezes, spot: how much it likes the nose, tools: what works once it is open. */
 export const TYPES = {
-  bh: { r: 0.02, pts: 10, fever: 0.7, tools: ['loop', 'strip', 'vac'], spot: 2.1 },      // blackhead
-  pim: { r: 0.062, pts: 60, ok: 30, open: 15, fever: 3, tools: ['loop'], spot: 0.6 },    // whitehead: prick, then squeeze
+  bh: { r: 0.0165, pts: 5, fever: 0.4, tools: ['loop', 'strip', 'vac', 'hand'], spot: 2.1 },      // blackhead
+  pim: { r: 0.062, pts: 60, ok: 30, open: 15, fever: 3, tools: ['loop', 'hand'], spot: 0.6 }, // whitehead: prick, then squeeze, or just burst it with the fingers
   mil: { r: 0.034, pts: 30, fever: 1.5, tools: ['pin'], spot: 0.2 },                     // milium: one prick
   hair: { r: 0.05, pts: 80, fever: 3, tools: ['twz'], spot: 0 },                         // ingrown hair
-  big: { r: 0.05, pts: 100, fever: 4, tools: ['twz'], spot: 1 },                         // giant plug
-  cyst: { r: 0.115, pts: 80, ok: 40, open: 40, kill: 250, hp: 4, fever: 4, tools: ['loop', 'vac'], spot: 0.15 }, // lance, then empty
-  gold: { r: 0.036, pts: 100, fever: 5, life: 6, tools: ['loop', 'vac', 'twz', 'pin'], spot: 0.8 },
+  big: { r: 0.05, pts: 100, fever: 4, tools: ['twz', 'hand'], spot: 1 },                         // giant plug
+  cyst: { r: 0.115, pts: 80, ok: 40, open: 40, kill: 250, hp: 4, fever: 4, tools: ['loop', 'vac', 'hand'], spot: 0.15 }, // lance, empty, pull out the sac
+  gold: { r: 0.036, pts: 100, fever: 5, life: 6, tools: ['loop', 'vac', 'twz', 'pin', 'hand'], spot: 0.8 },
 };
 const closed = (b) => TYPES[b.type].open && !b.open;
 /** The tool a blemish asks for right now. */
-export const toolFor = (b) => (closed(b) ? 'pin' : TYPES[b.type].tools[0]);
-export const canTreat = (tool, b) => (closed(b) ? tool === 'pin' : TYPES[b.type].tools.includes(tool));
+export const toolFor = (b) => (closed(b) ? 'pin' : b.open === 2 ? 'twz' : TYPES[b.type].tools[0]);
+export const canTreat = (tool, b) => (closed(b) ? tool === 'pin' || (tool === 'hand' && b.type === 'pim') : b.open === 2 ? tool === 'twz' : TYPES[b.type].tools.includes(tool));
 export const Q = { OUCH: -1, OK: 1, PERFECT: 2, OPEN: 3, BLEED: 4, WIPE: 5, CREAM: 6, STEAM: 7 };
 export const STEAM_TIME = 25;          // seconds the pores stay open
-export const STUN = 1.6;               // the patient needs a moment
-export const SWEET = [0.66, 0.9];      // the moment a pimple is empty
+export const STUN = 3.4;               // the patient cries, nothing goes
+export const KO_TIME = 4.6;            // the big cry before the round is over
+export const SWEET = [0.6, 0.92];      // the moment a pimple is empty
 export const COMBO_TIME = 3.2;         // seconds until a combo runs out
 export const FEVER_NEED = 40;
 export const FEVER_TIME = 8;
-export const MAX_BLEMISHES = 120;
+export const MAX_BLEMISHES = 190;
 export const MAX_PLAYERS = 6;
 export const multOf = (combo) => 1 + Math.min(4, Math.floor(combo / 8));
 
@@ -33,11 +34,11 @@ export const multOf = (combo) => 1 + Math.min(4, Math.floor(combo / 8));
 export function judge(charge) { return charge < SWEET[0] ? 0 : charge <= SWEET[1] ? 2 : charge < 1 ? 1 : 4; }
 
 export const MODES = {
-  career: { dur: 90, clearTime: 6, clearPts: 150, care: true },
-  daily: { dur: 90, clearTime: 0, clearPts: 150, care: true },
+  career: { dur: 90, clearTime: 6, clearPts: 150, care: true, ko: true },
+  daily: { dur: 90, clearTime: 0, clearPts: 150, care: true, ko: true },
   duel: { dur: 90, clearTime: 0, clearPts: 0 },
   team: { dur: 60, clearTime: 18, clearPts: 200, swap: true },
-  zen: { dur: Infinity, clearTime: 0, clearPts: 0, care: true },
+  zen: { dur: Infinity, clearTime: 0, clearPts: 150, care: true, ko: true },
 };
 
 export class Match {
@@ -50,7 +51,7 @@ export class Match {
     this.rng = makeRng(o.seed);
     this.left = this.cfg.dur; this.time = 0; this.wave = 0; this.cleared = 0;
     this.bl = new Map(); this.mess = new Map(); this.nextId = 1; this.players = new Map(); this.over = false;
-    this.patientIx = 0; this.goldIn = 9 + this.rng() * 6; this.pause = 0; this.careT = 0; this.careMax = 0;
+    this.patientIx = 0; this.goldIn = 9 + this.rng() * 6; this.pause = 0; this.careT = 0; this.careMax = 0; this.koT = 0;
   }
   get face() { return this.o.patients[this.patientIx % this.o.patients.length]; }
 
@@ -70,7 +71,7 @@ export class Match {
       hair: Math.min(4, 1 + Math.floor((w * 2 + lv) / 4)),
       pim: Math.min(11, Math.round((3 + Math.floor(w * 0.7 + lv * 0.3)) * more ** 2) + extra),
       mil: Math.min(5, 2 + Math.floor((w + lv) / 3)),
-      bh: Math.min(70, Math.round((34 + w * 4 + lv * 1.5) * (1 + (more - 1) / 2)) + extra * 6),
+      bh: Math.min(150, Math.round((84 + w * 8 + lv * 2) * (1 + (more - 1) / 2)) + extra * 10),
     };
   }
   spawnWave() {
@@ -90,13 +91,14 @@ export class Match {
 
   hurt(pl, v) {
     pl.pain += this.time < pl.steam ? v / 2 : v; pl.ouch++;
-    if (pl.pain >= 1) { pl.pain = 0.4; pl.stun = this.time + STUN; pl.combo = 0; pl.score = Math.max(0, pl.score - 100); this.emit({ t: 'flinch', by: pl.id, score: pl.score }); }
+    if (pl.pain >= 1 && this.cfg.ko) { pl.pain = 1; pl.combo = 0; this.koT = KO_TIME; this.emit({ t: 'ko', by: pl.id }); } // alone: the round is lost
+    else if (pl.pain >= 1) { pl.pain = 0.4; pl.stun = this.time + STUN; pl.combo = 0; pl.score = Math.max(0, pl.score - 100); this.emit({ t: 'flinch', by: pl.id, score: pl.score }); }
     this.emit({ t: 'pain', by: pl.id, v: Math.round(pl.pain * 100) / 100 });
   }
   /** A player worked on blemish `id`; q is one of Q. */
   claim(pid, id, q) {
     const pl = this.players.get(pid);
-    if (this.over || !pl || this.time < pl.stun) return false;
+    if (this.over || this.koT > 0 || !pl || this.time < pl.stun) return false;
     if (q === Q.OUCH) {
       pl.combo = 0; pl.score = Math.max(0, pl.score - 10);
       this.emit({ t: 'ouch', by: pid, id, score: pl.score }); this.hurt(pl, 0.2);
@@ -106,23 +108,25 @@ export class Match {
     if (q === Q.WIPE || q === Q.CREAM) return this.care(pl, id, q);
     const b = this.bl.get(id); if (!b) return false;
     const T = TYPES[b.type], shut = closed(b);
-    if (q === Q.OPEN ? !shut : q === Q.BLEED ? !T.ok || (shut && b.type === 'cyst') : (q !== Q.OK && q !== Q.PERFECT) || shut) return false;
+    if (q === Q.OPEN ? !shut : q === Q.BLEED ? !T.ok || (shut && b.type === 'cyst') : (q !== Q.OK && q !== Q.PERFECT) || (shut && !(q === Q.OK && b.type === 'pim'))) return false;
+    if (b.open === 2 && q !== Q.PERFECT) return false;
     if (this.time - pl.last > COMBO_TIME) pl.combo = 0;
     pl.last = this.time; if (q !== Q.BLEED) pl.combo++; pl.best = Math.max(pl.best, pl.combo);
     if (q === Q.PERFECT && T.ok) pl.perfect++;
     let pts = q === Q.OPEN ? T.open : q === Q.BLEED ? 15 : q === Q.OK && T.ok ? T.ok : T.pts, dead = q !== Q.OPEN;
     if (q === Q.OPEN) b.open = 1;
-    else if (b.type === 'cyst') { b.hp -= q === Q.PERFECT ? 2 : 1; dead = b.hp <= 0; if (dead) pts += T.kill; }
+    else if (b.open === 2) pts = T.kill;
+    else if (b.type === 'cyst') { b.hp -= q === Q.PERFECT ? 2 : 1; dead = false; if (b.hp <= 0) { b.open = 2; b.hp = 1; } } // empty, but the sac is still in there
     const m = multOf(pl.combo) * (pl.feverLeft > 0 ? 2 : 1);
     pts *= m; pl.score += pts;
     if (dead) { this.bl.delete(id); pl.pops++; if (b.type !== 'gold') this.mess.set(id, 1); }
-    this.emit({ t: 'pop', id, by: pid, q, pts, m, combo: pl.combo, score: pl.score, hp: dead ? 0 : b.hp });
+    this.emit({ t: 'pop', id, by: pid, q, pts, m, combo: pl.combo, score: pl.score, hp: dead ? 0 : b.hp, o: b.open });
     if (pl.feverLeft <= 0) {
       pl.fever += T.fever * (q === Q.PERFECT ? 1 : 0.5);
       if (pl.fever >= FEVER_NEED) { pl.fever = 0; pl.feverLeft = FEVER_TIME; this.emit({ t: 'fever', by: pid, on: 1 }); }
     }
-    if (q === Q.BLEED) this.hurt(pl, 0.14);
-    if (dead) this.checkClear(pid);
+    if (q === Q.BLEED) this.hurt(pl, 0.14); else if (q === Q.PERFECT && T.ok) pl.pain = Math.max(0, pl.pain - 0.03); // good work calms
+    if (dead && !this.koT) this.checkClear(pid);
     return true;
   }
   /** Aftercare: wipe a treated spot, then soothe it. Keeps a running combo alive. */
@@ -156,6 +160,7 @@ export class Match {
 
   tick(dt) {
     if (this.over) return;
+    if (this.koT > 0) { this.koT -= dt; if (this.koT <= 0) this.finish(true); return; }
     if (this.pause > 0) {
       this.pause -= dt;
       if (this.pause <= 0) this.emit({ t: 'wave', wave: this.wave, face: this.face, bl: this.spawnWave() });
@@ -164,7 +169,7 @@ export class Match {
     if (this.careT > 0) { this.time += dt; this.careT -= dt; this.careMax -= dt; for (const p of this.players.values()) if (p.combo) p.last = this.time; if (this.careT <= 0 || this.careMax <= 0) this.finishFace(this.careBy); return; }
     this.time += dt; this.left -= dt;
     for (const p of this.players.values()) {
-      p.pain = Math.max(0, p.pain - dt * 0.025);
+      p.pain = Math.max(0, p.pain - dt * 0.014);
       if (p.combo && this.time - p.last > COMBO_TIME) { p.combo = 0; this.emit({ t: 'combo', by: p.id }); }
       if (p.feverLeft > 0) { p.feverLeft -= dt; if (p.feverLeft <= 0) this.emit({ t: 'fever', by: p.id, on: 0 }); }
     }
@@ -177,10 +182,10 @@ export class Match {
     for (const b of this.bl.values()) if (b.type === 'gold' && this.time - b.born > TYPES.gold.life) { this.bl.delete(b.id); this.emit({ t: 'gone', id: b.id }); }
     if (this.left <= 0) this.finish();
   }
-  finish() {
+  finish(ko = false) {
     if (this.over) return;
     this.over = true; this.left = 0;
-    this.emit({ t: 'end', cleared: this.cleared, players: [...this.players.values()].map((p) => ({ id: p.id, score: p.score, best: p.best, pops: p.pops, perfect: p.perfect, ouch: p.ouch, care: p.care })).sort((a, b) => b.score - a.score) });
+    this.emit({ t: 'end', ko, cleared: this.cleared, players: [...this.players.values()].map((p) => ({ id: p.id, score: p.score, best: p.best, pops: p.pops, perfect: p.perfect, ouch: p.ouch, care: p.care })).sort((a, b) => b.score - a.score) });
   }
   snapshot() {
     return { mode: this.o.mode, left: Number.isFinite(this.left) ? this.left : -1, wave: this.wave, cleared: this.cleared, face: this.face, paused: this.pause > 0 || this.careT > 0,
@@ -207,7 +212,7 @@ export class Bot {
       this.t = closed(this.job) ? 0.4 : { bh: 0.55, gold: 0.7, mil: 0.45, hair: 1, big: 1.2 }[this.job.type] || 1.05;
     } else {
       const b = this.job, r = this.rng();
-      const q = closed(b) ? Q.OPEN : !TYPES[b.type].ok ? Q.PERFECT : r < 0.12 * (1.4 - this.skill) ? Q.BLEED : r < 0.35 + this.skill * 0.45 ? Q.PERFECT : Q.OK;
+      const q = closed(b) ? Q.OPEN : !TYPES[b.type].ok || b.open === 2 ? Q.PERFECT : r < 0.12 * (1.4 - this.skill) ? Q.BLEED : r < 0.35 + this.skill * 0.45 ? Q.PERFECT : Q.OK;
       m.claim(this.id, b.id, q);
       if (b.type === 'bh') { // squeezing takes the neighbours along
         for (const o of [...m.bl.values()]) if (o.type === 'bh' && o !== b && Math.hypot(o.pos[0] - b.pos[0], o.pos[1] - b.pos[1], o.pos[2] - b.pos[2]) < 0.075 && this.rng() < this.skill) m.claim(this.id, o.id, Q.PERFECT);

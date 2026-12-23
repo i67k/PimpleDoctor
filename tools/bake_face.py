@@ -27,7 +27,7 @@ MORPHS = {
 # seed, strength, nose size, then sculpting: ears (stand out), jaw (angular), long (oval), vee (wide top, narrow chin)
 PEOPLE = {
     'thomas': (4, .95, 1.12, dict(ears=.62, jaw=.5, long=.5)), 'sandrito': (12, .95, 1.1, dict(vee=1)), 'lotte': (58, .85, 1.02, {}), 'gerd': (47, 1.15, 1.26, dict(ears=.3, jaw=.3)),
-    'amadou': (21, 1.0, 1.1, {}), 'malte': (64, 1.05, 1.12, dict(long=.7)), 'gerda': (33, 1.05, 1.1, {}), 'priya': (108, .85, 1.03, {}),
+    'amadou': (21, 1.0, 1.1, {}), 'carl': (64, 1.05, 1.12, dict(long=.7)), 'gerda': (33, 1.05, 1.1, {}), 'priya': (108, .85, 1.03, {}),
     'haruto': (71, .95, 1.04, dict(jaw=.3)), 'rosa': (95, 1.0, 1.12, {}), 'yuki': (12, .7, 1.0, {}), 'bruno': (117, 1.2, 1.3, dict(jaw=.6)),
 }
 
@@ -141,11 +141,11 @@ def geo(n, vt, F, ids, ex):
         eyes[name] = e
         # candidate places for blemishes, evenly spread
         w = np.linalg.norm(np.cross(p[tr[:, 1]] - p[tr[:, 0]], p[tr[:, 2]] - p[tr[:, 0]]), axis=1); m = (zone[tr] > 0).all(1); w = w * m; r2 = np.random.default_rng(seed + 9)
-        ti = r2.choice(len(tr), 9000, p=w / w.sum()); ab = np.sort(r2.random((9000, 2)), 1); bc = np.stack([ab[:, 0], ab[:, 1] - ab[:, 0], 1 - ab[:, 1]], 1)
+        ti = r2.choice(len(tr), 16000, p=w / w.sum()); ab = np.sort(r2.random((16000, 2)), 1); bc = np.stack([ab[:, 0], ab[:, 1] - ab[:, 0], 1 - ab[:, 1]], 1)
         pt = (p[tr[ti]] * bc[..., None]).sum(1); rest = (n[tr[ti]] * bc[..., None]).sum(1); no = (normals(p, tr)[tr[ti]] * bc[..., None]).sum(1); z = allowed(rest); good = (z > 0) & (no[:, 2] > np.where(z == 2, .36, .56)) & (no[:, 1] > -.55)
         got, out = [], []
         for i in np.where(good)[0]:
-            if len(got) and np.min(np.linalg.norm(np.array(got) - pt[i], axis=1)) < (.27 if z[i] == 2 else .46): continue
+            if len(got) and np.min(np.linalg.norm(np.array(got) - pt[i], axis=1)) < (.17 if z[i] == 2 else .38): continue
             got.append(pt[i]); out.append([*np.round((pt[i] - OFF) * K * 1000).astype(int).tolist(), int(z[i] == 2)])
         out = [a for a in out if not any(abs(a[0] - c[0]) < 75 and abs(a[1] - c[1]) < 75 and c[2] - a[2] > 170 for c in out)]  # not up a nostril
         spots[name] = out; print(name, 'spots', len(out), 'nose', sum(o[3] for o in out))

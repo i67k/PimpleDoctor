@@ -1,5 +1,6 @@
 // Renderer, camera, light, background and the patient on the chair.
 import * as T from '../vendor/three.min.js';
+import { Cry } from './cry.js';
 import { Skin, MAX_MARKS, MAX_PRESS } from './skin.js';
 import { Character } from './character.js';
 import { Face, shared, person } from './model.js';
@@ -56,7 +57,7 @@ export class Stage {
     this.bg = backdrop(); s.add(this.bg);
     this.root = new T.Group(); s.add(this.root);
     this.skin = new Skin(Math.min(8, r.capabilities.getMaxAnisotropy())); this.noodles = new Noodles(this.root); this.parts = new Particles(this.root);
-    this.blem = new Blemishes(this.root, 70); this.tiny = new Blemishes(this.root, 170, 7, 22); this.steam = new Steam(this.root); this.strip = new Strip(this.root);
+    this.blem = new Blemishes(this.root, 70); this.tiny = new Blemishes(this.root, 340, 6, 18); this.steam = new Steam(this.root); this.strip = new Strip(this.root); this.cry = new Cry(this.root);
     this.view = { yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, zoom: 1, tzoom: 1, shiftX: 0, tshiftX: 0, shiftY: 0, tshiftY: 0, fx: 0, tfx: 0, fy: 0, tfy: 0 };
     this.shake = 0; this.fever = 0; this.feverOn = false; this.pulse = 0; this.clean = 0; this.cleanT = 0; this.time = 0; this.turn = 0; this.nudge = new T.Vector2();
     this.cache = new Map(); this.char = null; this.face = null; this.wantKey = null; this.jobs = new Map();
@@ -122,7 +123,7 @@ export class Stage {
     c.updateMatrixWorld(); R.updateMatrixWorld();
     const u = this.bg.userData.u; u.uT.value = t; u.uFever.value = this.fever; u.uPulse.value = this.pulse;
     this.parts.faceQ.copy(R.quaternion).invert().multiply(c.quaternion);
-    this.char?.update(dt, t, look); this.noodles.update(dt); this.parts.update(dt); this.wet = damp(this.wet || 0, this.wetT || 0, 1.6, dt); this.skin.u.uWet.value = this.wet; this.steam.update(dt, this.parts.faceQ); this.strip.update(dt, this.char);
+    this.char?.update(dt, t, look); this.noodles.update(dt); this.parts.update(dt); this.wet = damp(this.wet || 0, this.wetT || 0, 1.6, dt); this.skin.u.uWet.value = this.wet; this.steam.update(dt, this.parts.faceQ); this.strip.update(dt, this.char); this.cry.update(dt, this.char, this.parts); this.mad = damp(this.mad || 0, this.madT || 0, 4, dt); this.skin.u.uMad.value = this.mad; if (this.char) this.char.anger = this.mad;
   }
   render(raw) {
     this.blem.flush(); this.tiny.flush();

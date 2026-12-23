@@ -8,7 +8,23 @@ const V = (x, y, z) => new T.Vector3(x, y, z), UP = V(0, 1, 0), M = new T.Matrix
 const lathe = (pts, seg = 48) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(Math.max(r, 1e-4), y)), seg);
 const memo = {}; const once = (k, f) => (memo[k] ||= f());
 /** Skin reaction per tool: ring radius, ring dent, lift in the middle. */
-export const PRESS = { steam: [0.05, 0, 0], strip: [0.05, 0, 0], wipe: [0.11, 0.006, -0.02], cream: [0.05, 0.004, -0.012], vac: [0.05, 0.02, 0.03], loop: [0.056, 0.04, 0.026], pin: [0.03, 0, -0.022], twz: [0.05, 0, 0.012] };
+export const PRESS = { hand: [0.074, 0.032, 0.036], steam: [0.05, 0, 0], strip: [0.05, 0, 0], wipe: [0.11, 0.006, -0.02], cream: [0.05, 0.004, -0.012], vac: [0.05, 0.02, 0.03], loop: [0.056, 0.04, 0.026], pin: [0.03, 0, -0.022], twz: [0.05, 0, 0.012] };
+
+/** A finger in a thin glove: tip at the origin, bending away from the skin (+z) at both joints. */
+const fingerGeo = () => {
+  const R = 64, N = 104, L = 1.05, bump = (y, c, w) => Math.exp(-(((y - c) / w) ** 2)), P = [], F = [], I = []; let cy = 0, cz = 0, py = 0;
+  for (let j = 0; j <= N; j++) {
+    const y = Math.pow(j / N, 1.3) * L, th = 0.34 * smooth(0.17, 0.33, y) + 0.3 * smooth(0.46, 0.66, y), d = y - py; cy += Math.cos(th) * d; cz += Math.sin(th) * d; py = y;
+    const dome = y < 0.085 ? Math.sqrt(Math.max(0, 1 - ((0.085 - y) / 0.085) ** 2)) : 1, r = dome * (0.072 + 0.017 * smooth(0.02, 0.6, y) + 0.004 * bump(y, 0.25, 0.06) + 0.006 * bump(y, 0.56, 0.09) - 0.003 * bump(y, 0.17, 0.04));
+    for (let i = 0; i <= R; i++) {
+      const a = (i / R) * 6.28318, c = Math.cos(a), s = Math.sin(a), up = Math.abs(a - 1.5708), pad = Math.max(0, -s) * 0.012 * bump(y, 0.1, 0.07); // soft pad below
+      const nail = smooth(0.78, 0.66, up) * smooth(0.018, 0.026, y) * smooth(0.136, 0.124, y + up * up * 0.03), crease = 0.0011 * Math.sin(y * 150) * (bump(y, 0.25, 0.028) + bump(y, 0.56, 0.045)) * (0.4 + 0.6 * Math.max(0, s));
+      const q = r + (pad + nail * 0.0042 - 0.006 * Math.max(0, s) * bump(y, 0.07, 0.05) + crease + 0.0007 * Math.sin(y * 38 + a * 2)) * dome; P.push(c * q * 1.05, cy - Math.sin(th) * s * q * 0.92, cz + Math.cos(th) * s * q * 0.92); F.push(y / L);
+    }
+    if (j < N) for (let i = 0; i < R; i++) { const k = j * (R + 1) + i; I.push(k, k + R + 1, k + 1, k + 1, k + R + 1, k + R + 2); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('aF', new T.Float32BufferAttribute(F, 1)); g.setIndex(I); g.computeVertexNormals(); return g;
+};
 
 /** A tapered flat bar along a path, for tweezers. */
 function blade(path) { // [y, x, width, thickness]
@@ -28,6 +44,11 @@ export class Tool {
     const add = (p, geo, m, shadow = true) => { const q = new T.Mesh(geo, m); q.castShadow = shadow; q.receiveShadow = shadow; q.frustumCulled = false; p.add(q); return q; };
     const handle = (deg, at = [0, 0, 0]) => { const h = new T.Group(), a = (deg * Math.PI) / 180; h.quaternion.setFromUnitVectors(UP, D.set(Math.cos(a), 0, Math.sin(a))); h.position.set(...at); return h; };
     this.k = {};
+    { // two gloved fingertips: while aiming only a fine ring shows, the fingers come in when you press
+      const t = this.k.hand = new T.Group(); const aim = this.aim = mat({ color: '#ffffff', transparent: true, opacity: 0.85, toneMapped: false }, T.MeshBasicMaterial); add(t, once('aim', () => new T.TorusGeometry(0.062, 0.0026, 8, 56)), aim, false).position.z = 0.012;
+      const m = mat({ color: new T.Color(color).lerp(new T.Color('#e6eef0'), 0.5), roughness: 0.6, clearcoat: 0.12, clearcoatRoughness: 0.5, envMapIntensity: 0.75, transparent: true }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aF; varying float vF;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vF;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a*=smoothstep(.98,.42,vF);'); };
+      this.fing = new T.Group(); parent.add(this.fing); this.fing.visible = false; for (const s of [-1, 1]) { const f = add(this.fing, once('fin', fingerGeo), m); f.renderOrder = 5; f.receiveShadow = false; f.userData.s = s; }
+    }
 
     { // pore vacuum: angled glass nozzle, collecting chamber, white body
       const t = this.k.vac = new T.Group(), n = new T.Group(); n.rotation.x = Math.PI / 2; t.add(n); // nozzle stands on the skin
@@ -88,16 +109,19 @@ export class Tool {
   mouth(out) { return out.copy(this.g.position).addScaledVector(this.n, this.kind === 'vac' ? 0.13 : 0.02); }
   /** target: head-space point + normal; right/up: screen axes in head space; touch: handle points up, away from the finger. */
   update(dt, target, normal, down, right, up, touch) {
-    this.t += dt; const show = !!target; this.scale = damp(this.scale, show ? 1 : 0, 18, dt); this.g.visible = this.scale > 0.04; this.swap = damp(this.swap, 0, 13, dt);
+    this.t += dt; const show = !!target; this.scale = damp(this.scale, show ? 1 : 0, show ? 34 : 20, dt); if (this.scale < 0.12) this.swap = 0; this.g.visible = this.scale > 0.04; this.swap = damp(this.swap, 0, 13, dt);
     if (target) { if (this.scale < 0.12) { this.pos.copy(target); this.n.copy(normal); } else { this.pos.lerp(target, 1 - Math.exp(-46 * dt)); this.n.lerp(normal, 1 - Math.exp(-14 * dt)).normalize(); } }
-    const tilt = { wipe: 0, strip: 0.2, vac: 0.45, loop: 0.72 }[this.kind] ?? 0.75; this.face ||= V(0, 0, 1); this.face.crossVectors(right, up).multiplyScalar(tilt).addScaledVector(this.n, 1 - tilt).normalize(); // lean towards the player
-    this.press = damp(this.press, down ? 1 : 0, down ? 15 : 18, dt); this.lift = damp(this.lift, down ? 0 : { pin: 0.022, steam: 0.16 }[this.kind] ?? 0.035, 20, dt); if (this.kind === 'steam') this.lift = 0.16;
+    const tilt = { hand: 0, wipe: 0, strip: 0.2, vac: 0.45, loop: 0.72 }[this.kind] ?? 0.75; this.face ||= V(0, 0, 1); this.face.crossVectors(right, up).multiplyScalar(tilt).addScaledVector(this.n, 1 - tilt).normalize(); // lean towards the player
+    this.press = damp(this.press, down ? 1 : 0, down ? 15 : 18, dt); this.lift = damp(this.lift, down ? 0 : { hand: 0, pin: 0.022, steam: 0.16 }[this.kind] ?? 0.035, 20, dt); if (this.kind === 'steam') this.lift = 0.16;
     D.copy(right).multiplyScalar(0.74).addScaledVector(up, touch ? 0.72 : -0.66); this.dir.lerp(D, 1 - Math.exp(-10 * dt));
     X.copy(this.dir).addScaledVector(this.face, -this.dir.dot(this.face)).normalize(); Y.crossVectors(this.face, X); this.g.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, this.face));
     this.g.position.copy(this.pos).add(this.off).addScaledVector(this.n, this.lift + this.swap * 0.25 + this.pull * (this.len || 0.2) - (this.kind === 'pin' ? 0.02 * this.press : 0)).addScaledVector(X, this.swap * 0.3); this.g.scale.setScalar(this.scale);
+    const pinch = this.kind === 'hand' && this.scale > 0.04 && this.press > 0.03; this.fing.visible = pinch; this.aim.opacity = 0.85 * (1 - this.press);
+    if (pinch) { const S = this.side ||= V(), gap = lerp(0.2, 0.079, this.press); S.copy(right).addScaledVector(this.n, -right.dot(this.n)).normalize(); this.fing.scale.setScalar(1);
+      for (const m of this.fing.children) { const s = m.userData.s; m.position.copy(this.pos).add(this.off).addScaledVector(S, s * gap).addScaledVector(this.n, lerp(0.09, -0.018, this.press)); X.crossVectors(right, up); Y.copy(X).multiplyScalar(0.42).addScaledVector(this.n, 0.18).addScaledVector(S, s * 0.62).addScaledVector(up, -0.95).normalize(); D.copy(X).add(this.n).addScaledVector(S, -s * 0.15); D.addScaledVector(Y, -D.dot(Y)).normalize(); X.crossVectors(Y, D); m.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, D)); m.scale.setScalar(Math.min(1, this.press * 2.5) * 0.92); } }
     if (this.kind === 'loop') this.wire.quaternion.copy(this.g.quaternion).invert().multiply(Q.setFromUnitVectors(Z, D.copy(this.n).lerp(this.face, 0.25).normalize())); // the wire itself lies flat
     if (this.kind === 'twz') for (const a of this.arms) a.rotation.x = a.userData.s * lerp(0.042, 0.0015, this.press);
     if (this.kind === 'vac') { const j = this.press * 0.0016; this.g.position.x += Math.sin(this.t * 190) * j; this.g.position.y += Math.cos(this.t * 173) * j; this.led.color.set('#8ff5dc').multiplyScalar(0.55 + this.press * (0.8 + 0.25 * Math.sin(this.t * 14))); this.fillMesh.visible = this.fill > 0.01; this.fillMesh.scale.set(1, Math.max(0.01, 0.13 * clamp(this.fill)), 1); }
   }
-  dispose() { this.g.removeFromParent(); for (const m of this.own) m.dispose(); }
+  dispose() { this.g.removeFromParent(); this.fing.removeFromParent(); for (const m of this.own) m.dispose(); }
 }

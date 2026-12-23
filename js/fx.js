@@ -24,7 +24,7 @@ export class Noodles {
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aN; uniform float uTime; varying float vT;
+        attribute vec4 aN; uniform float uTime; varying float vT,vK;
         vec3 mid(float s){ // centre line by distance from the skin
           float L=aN.y, x=s/L, seed=aN.w; float st=step(0.0,seed); L*=1.0; float A=(.05+.25*st)*L*smoothstep(0.0,.75,x)*(.6+.4*sin(seed));
           float a=x*(5.0+2.5*sin(seed*1.7))+seed+aN.x*2.2; float w=.018*sin(uTime*7.0+seed+x*4.0)*x;
@@ -33,12 +33,12 @@ export class Noodles {
         .replace('#include <beginnormal_vertex>', `
         float t=position.x, s=max(0.0,(aN.x-t)*aN.y); vT=t; vec3 c0=mid(s), tg=normalize(mid(s+.004)-c0+vec3(0.0,1e-5,0.0));
         vec3 sx=normalize(cross(tg,vec3(.31,.17,.93))), sy=cross(tg,sx);
-        float cap=min(t,1.0-t)/.07; float rr=aN.z*sqrt(clamp(1.0-pow(1.0-min(cap,1.0),2.0),0.0,1.0))*(1.0+.10*sin(t*46.0+aN.w)+.07*sin(t*97.0+aN.w*2.0)); if(aN.x-t<=0.0) rr=0.0;
+        vK=step(abs(aN.w),900.0); float cap=min(t,1.0-t)/(aN.z>.035?.5:.07); float rr=aN.z*sqrt(clamp(1.0-pow(1.0-min(cap,1.0),2.0),0.0,1.0))*(1.0+.10*sin(t*46.0+aN.w)+.07*sin(t*97.0+aN.w*2.0)); if(aN.x-t<=0.0) rr=0.0;
         vec3 rd=cos(position.y)*sx+sin(position.y)*sy; vec3 objectNormal=rd;`)
         .replace('#include <begin_vertex>', 'vec3 transformed=c0+rd*rr;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT,vK;')
         .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb*=mix(vec3(.10,.06,.045),vec3(1.0),smoothstep(.02,.15,vT))*(.90+.16*sin(vT*71.0)*sin(vT*33.0));`)
+        diffuseColor.rgb*=mix(vec3(.10,.06,.045),vec3(1.0),max(1.0-vK,smoothstep(.02,.15,vT)))*(.90+.16*sin(vT*71.0)*sin(vT*33.0));`)
         .replace('#include <aomap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*.07;');
     };
     this.mesh = inst(g, mat, n); parent.add(this.mesh); this.items = Array(n).fill(null); this.n = n;
@@ -46,8 +46,9 @@ export class Noodles {
   /** kind: bh (default), gold, pus, cyst, big, hair */
   add(pos, nrm, seed, kind) {
     let i = this.items.indexOf(null); if (i < 0) i = this.items.findIndex((x) => x.fly); if (i < 0) return null;
-    const r = (seed % 97) / 97, q = (seed % 31) / 31, [len, rad, cols] = { pus: [0.13 + r * 0.08, 0.0125 + q * 0.004, ['#f4dfa0', '#f0d48c', '#f7e8bd']], cyst: [0.34 + r * 0.12, 0.021 + q * 0.004, ['#efdca6', '#e9cf93', '#f3e4bb']], big: [0.3 + r * 0.06, 0.025, ['#d3b47c', '#c9a56a']], hair: [0.4 + r * 0.14, 0.0026, ['#2a1b14', '#20140f']], gold: [0.2, 0.0105, ['#ffbf1f']] }[kind] || [0.12 + r * 0.13, 0.0075 + q * 0.0035, ['#f6e4b9', '#f1dba6', '#ead29b', '#f8ebcb']];
-    const it = { i, pos: new T.Vector3(...pos), nrm: nrm.clone(), q: new T.Quaternion().setFromUnitVectors(UP, nrm), grow: 0, len, rad, seed: (kind === 'big' || kind === 'hair' ? -0.37 : 0.37) * (seed + 1), fly: null, suck: null };
+    const r = (seed % 97) / 97, q = (seed % 31) / 31, [len, rad, cols] = { pus: [0.13 + r * 0.08, 0.0125 + q * 0.004, ['#f4dfa0', '#f0d48c', '#f7e8bd']], cyst: [0.34 + r * 0.12, 0.021 + q * 0.004, ['#efdca6', '#e9cf93', '#f3e4bb']], big: [0.3 + r * 0.06, 0.025, ['#d3b47c', '#c9a56a']], sac: [0.17, 0.052, ['#e3bfa6', '#dcb39a']], hair: [0.4 + r * 0.14, 0.0026, ['#2a1b14', '#20140f']], gold: [0.2, 0.0105, ['#ffbf1f']] }[kind] || [0.12 + r * 0.13, 0.0075 + q * 0.0035, ['#f6e4b9', '#f1dba6', '#ead29b', '#f8ebcb']];
+    // the seed also carries two flags: negative = stiff, above 900 = no dark tip
+    const it = { i, pos: new T.Vector3(...pos), nrm: nrm.clone(), q: new T.Quaternion().setFromUnitVectors(UP, nrm), grow: 0, len, rad, seed: (kind === 'big' || kind === 'hair' || kind === 'sac' ? -1 : 1) * (0.37 * (seed + 1) + (kind === 'pus' || kind === 'cyst' || kind === 'sac' ? 1000 : 0)), fly: null, suck: null };
     this.items[i] = it; this.mesh.setColorAt(i, C.set(cols[seed % cols.length])); this.mesh.instanceColor.needsUpdate = true; return it;
   }
   /** Sucked into a nozzle; `mouth` keeps moving with the tool. */

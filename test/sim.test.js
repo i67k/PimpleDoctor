@@ -14,14 +14,20 @@ function setup(mode = 'duel', extra = {}) {
 }
 
 test('timing of a squeeze: nothing is lost early, it always comes out in the end', () => {
-  assert.equal(judge(0.2), 0); assert.equal(judge(0.6), 0); assert.equal(judge(0.8), Q.PERFECT);
+  assert.equal(judge(0.2), 0); assert.equal(judge(0.55), 0); assert.equal(judge(0.8), Q.PERFECT);
   assert.equal(judge(0.95), Q.OK); assert.equal(judge(1), Q.BLEED);
+});
+
+test('fingers burst a closed white pimple, but not a closed cyst', () => {
+  const { m, first } = setup('zen'), p = first('pim'), c = first('cyst');
+  assert.ok(canTreat('hand', p)); assert.equal(m.claim('a', p.id, Q.PERFECT), false); assert.equal(m.claim('a', p.id, Q.OK), true); assert.ok(!m.bl.has(p.id)); assert.equal(m.players.get('a').score, TYPES.pim.ok);
+  if (c) { assert.ok(!canTreat('hand', c)); assert.equal(m.claim('a', c.id, Q.OK), false); }
 });
 
 test('every patient has room for a full wave', () => {
   for (const p of PATIENTS) {
     const rng = makeRng(3), taken = [];
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 140; i++) {
       const r = i < 12 ? TYPES.pim.r : TYPES.bh.r, q = findSpot(p.id, rng, r, taken);
       assert.ok(q, `${p.id} ran out of space at ${i}`);
       assert.ok(q[2] > 0.1 && Math.abs(q[0]) < 1, 'on the front of the face');
@@ -47,15 +53,15 @@ test('nonsense claims are ignored', () => {
 test('combo grows, expires and breaks on ouch', () => {
   const { m } = setup(); const ids = [...m.bl.values()].filter((b) => b.type === 'bh').map((b) => b.id);
   for (let i = 0; i < 9; i++) m.claim('a', ids[i], 2);
-  const p = m.players.get('a'); assert.equal(p.combo, 9); assert.equal(multOf(9), 2); assert.equal(p.score, 7 * 10 + 2 * 20);
+  const p = m.players.get('a'); assert.equal(p.combo, 9); assert.equal(multOf(9), 2); assert.equal(p.score, (7 + 2 * 2) * TYPES.bh.pts);
   m.tick(COMBO_TIME + 0.1); assert.equal(p.combo, 0);
   m.claim('a', ids[9], 2); assert.equal(p.combo, 1); m.claim('a', ids[10], -1); assert.equal(p.combo, 0);
 });
 
 test('fever doubles points and ends', () => {
-  const { m, ev, first } = setup(); const p = m.players.get('a'); p.fever = 39.5;
+  const { m, ev, first } = setup(); const p = m.players.get('a'); p.fever = 39.8;
   m.claim('a', first('bh').id, 2); assert.ok(p.feverLeft > 0);
-  const s = p.score; m.claim('a', first('bh').id, 2); assert.equal(p.score - s, 20);
+  const s = p.score; m.claim('a', first('bh').id, 2); assert.equal(p.score - s, 2 * TYPES.bh.pts);
   for (let i = 0; i < FEVER_TIME * 10 + 2; i++) m.tick(0.1);
   assert.ok(ev.some((e) => e.t === 'fever' && e.on === 0));
 });
@@ -83,6 +89,7 @@ test('a cyst has to be lanced before it can be emptied', () => {
   assert.equal(m.claim('b', c.id, Q.OPEN), false, 'only once'); assert.ok(canTreat('vac', c) && canTreat('loop', c) && !canTreat('pin', c));
   assert.equal(m.snapshot().bl.find((b) => b[0] === c.id)[7], 1, 'late joiners see it open');
   for (let i = 0; i < 2; i++) assert.equal(m.claim('b', c.id, 2), true);
+  assert.equal(c.open, 2, 'the sac is left'); assert.equal(toolFor(c), 'twz'); assert.ok(!canTreat('loop', c)); assert.equal(m.claim('b', c.id, 1), false); assert.equal(m.claim('b', c.id, 2), true);
   assert.ok(!m.bl.has(c.id)); assert.ok(m.players.get('b').score >= TYPES.cyst.kill);
 });
 
@@ -98,7 +105,7 @@ test('the wrong tool costs points and patience; steam makes it hurt less', () =>
   assert.ok(m.claim('b', 0, Q.STEAM)); m.claim('b', 0, Q.OUCH); assert.ok(m.players.get('b').pain < once); assert.equal(m.claim('b', 0, Q.STEAM), false, 'not again right away');
   for (let i = 0; i < 4; i++) m.claim('a', 0, Q.OUCH);
   assert.ok(ev.some((e) => e.t === 'flinch' && e.by === 'a')); const id = [...m.bl.values()].find((b) => b.type === 'bh').id;
-  assert.equal(m.claim('a', id, 2), false, 'the patient needs a break'); m.tick(1.7); assert.equal(m.claim('a', id, 2), true);
+  assert.equal(m.claim('a', id, 2), false, 'the patient needs a break'); m.tick(3.5); assert.equal(m.claim('a', id, 2), true);
   assert.ok(STEAM_TIME > 10);
 });
 
@@ -123,4 +130,12 @@ test('when everything is out there is time for aftercare, then the next wave com
   for (const id of [...m.mess.keys()]) { m.claim('a', id, Q.WIPE); m.claim('a', id, Q.CREAM); }
   assert.equal(ev.at(-1).t, 'clear', 'done as soon as every spot is soothed'); m.tick(2); assert.equal(ev.at(-1).t, 'wave');
   pop(); for (let i = 0; i < 50; i++) m.tick(0.1); assert.equal(ev.filter((e) => e.t === 'clear').length, 2, 'goes on by itself if nobody bothers');
+});
+
+test('a full anger bar ends a solo round after a good cry', () => {
+  const { m, ev } = setup('career'); const id = [...m.bl.values()].find((b) => b.type === 'bh').id;
+  for (let i = 0; i < 5; i++) m.claim('a', id, Q.OUCH);
+  assert.ok(ev.some((e) => e.t === 'ko' && e.by === 'a')); assert.equal(m.claim('a', id, 2), false); assert.ok(!m.over);
+  for (let i = 0; i < 300 && !m.over; i++) m.tick(1 / 30);
+  assert.ok(m.over); assert.equal(ev.at(-1).t, 'end'); assert.equal(ev.at(-1).ko, true);
 });

@@ -17,7 +17,7 @@ export class Skin {
     const v3 = () => Array.from({ length: MAX_PRESS }, () => new T.Vector3()), f = (value) => ({ value });
     this.u = { uMarks: f(this.markTex), uMarkN: f(0), uPress: f(v3()), uAxis: f(v3()), uForce: f(new Float32Array(MAX_PRESS)),
       tDetail: f(null), tTone: f(null), tHair: f(null), tWrinkle: f(null), uLip: f(new T.Color()), uBrow: f(new T.Color()), uStub: f(new T.Color()), uFlush: f(new T.Color('#b5301c')),
-      uBlood: f(1), uMel: f(1), uFreckle: f(0), uStubble: f(0), uBrowK: f(1), uAcne: f(0), uOil: f(0.5), uClean: f(0), uGlow: f(0), uWet: f(0), uWr: f(new T.Vector3()), uScalp: f(0), uLineup: f(0), uScalpC: f(new T.Color()) };
+      uBlood: f(1), uMel: f(1), uFreckle: f(0), uStubble: f(0), uBrowK: f(1), uAcne: f(0), uOil: f(0.5), uClean: f(0), uGlow: f(0), uWet: f(0), uMad: f(0), uWr: f(new T.Vector3()), uScalp: f(0), uLineup: f(0), uScalpC: f(new T.Color()) };
     this.ready = Promise.all(['detail', 'tone', 'hair', 'wrinkle'].map((n) => image(n, aniso))).then(([a, b, c, d]) => { this.u.tDetail.value = a; this.u.tTone.value = b; this.u.tHair.value = c; this.u.tWrinkle.value = d; });
     const m = this.mat = new T.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
     m.onBeforeCompile = (s) => {
@@ -45,7 +45,7 @@ export class Skin {
         .replace('#include <begin_vertex>', 'vec3 transformed = position + normal*gH;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec4 vInfo; varying vec3 vRest; varying vec3 vObj; varying vec2 vT; varying vec3 vMark;
-        uniform sampler2D tDetail,tTone,tHair,tWrinkle; uniform vec3 uLip,uBrow,uStub,uFlush,uWr,uScalpC; uniform float uBlood,uMel,uFreckle,uStubble,uBrowK,uAcne,uOil,uClean,uGlow,uWet,uScalp,uLineup;
+        uniform sampler2D tDetail,tTone,tHair,tWrinkle; uniform vec3 uLip,uBrow,uStub,uFlush,uWr,uScalpC; uniform float uBlood,uMel,uFreckle,uStubble,uBrowK,uAcne,uOil,uClean,uGlow,uWet,uMad,uScalp,uLineup;
         vec3 sN; float sLip,sCav,sOil,sFace; vec3 sAlb;
         float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
         float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -73,7 +73,7 @@ export class Skin {
             sc=smoothstep(-aa,aa,e)*mix(.0,1.15,smoothstep(low-.02,.86,vRest.y))*(.82+.36*vn(vRest*vec3(150.0,90.0,150.0))); sc=min(sc,1.15); } col=mix(col,uScalpC*.55,sc*.8*uScalp); }
         col=mix(col,col*vec3(1.0,.42,.34),clamp(vMark.x,-.5,1.0)*.72); if(vMark.x<0.0) col=mix(col,col*1.18+.03,min(1.0,-vMark.x*2.0));
         col=mix(col,vec3(.62,.13,.07),clamp(vMark.z*.34,0.0,.45)); col=mix(col,vec3(.93,.76,.42),clamp(vMark.y,0.0,.9));
-        col*=mix(1.0,sCav,.36); { float g=dot(col,vec3(.3,.59,.11)); col=mix(vec3(g),col,.86)*vec3(.97,1.0,1.03); } sAlb=col; diffuseColor.rgb=col;`)
+        col*=mix(1.0,sCav,.36); { float g=dot(col,vec3(.3,.59,.11)); col=mix(vec3(g),col,.86)*vec3(.97,1.0,1.03); } if(uMad>.01) col*=mix(vec3(1.0),vec3(1.10,.56,.50),uMad*(.30+.42*smoothstep(.95,.1,length((vRest.xy-vec2(sign(vRest.x)*.42,-.12))*vec2(1.0,.9)))+.14*smoothstep(.3,.7,vn(vRest*3.0)))); sAlb=col; diffuseColor.rgb=col;`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.6,.43,sOil)+.1*(1.0-sCav)-.05*uClean; roughnessFactor=mix(roughnessFactor,.33,sLip)-clamp(vMark.z,0.0,1.0)*.14-ac.x*.05+(vn(vRest*13.0)-.5)*.09; roughnessFactor=clamp(roughnessFactor,.2,.9);`)
         .replace('#include <normal_fragment_maps>', `sN=normal;
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vT),s1=dFdy(vT); vec3 N=normal; vec3 q1p=cross(q1,N),q0p=cross(N,q0); vec3 tt=q1p*s0.x+q0p*s1.x, bb=q1p*s0.y+q0p*s1.y; float dd=max(dot(tt,tt),dot(bb,bb)); float sc=dd==0.0?0.0:inversesqrt(dd);

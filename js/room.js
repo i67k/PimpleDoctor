@@ -103,7 +103,7 @@ export class Room {
   start() {
     if (!this.isHost || this.phase !== 'lobby') return; this.clearAuto(); this.phase = 'play';
     const rng = makeRng(randomSeed()), order = PATIENTS.map((p) => p.id); for (let i = order.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
-    const info = this.startInfo = { mode: this.mode, patients: this.mode === 'team' ? order : [order[0]], cd: 3 };
+    const info = this.startInfo = { mode: this.mode, patients: this.mode === 'team' ? order : [order[0]], cd: 2 };
     this.changed(); this.net.all({ t: 'start', ...info, players: this.roster() }); this.ui.start({ ...info, players: this.roster(), me: this.me });
     this.ref?.stop(); this.ref = new Referee({ ...info, seed: randomSeed(), players: this.players }, (ev) => { this.net.all({ t: 'ev', ev }); this.ui.event(ev); if (ev.t === 'end') { this.phase = 'lobby'; const r = this.ref; setTimeout(() => r?.stop(), 0); this.ref = null; this.phaseEnd(); } });
     this.botT = setInterval(() => { if (!this.ref) return clearInterval(this.botT); for (const b of this.ref.bots) if (this.ref.live) this.moveCursor(b.id, [...b.pos.map((v) => Math.round(v * 1000) / 1000), b.down ? 1 : 0, TOOLS.indexOf(b.tool)]); }, 90);

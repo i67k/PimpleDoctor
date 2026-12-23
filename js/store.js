@@ -1,9 +1,9 @@
 // Progress lives in localStorage only; nothing leaves the device.
 const KEY = 'pimpledoctor';
-const fresh = { v: 1, name: '', color: 0, xp: 0, stars: {}, best: {}, daily: {}, streak: 0, lastDay: '', sfx: true, music: true, vib: true, lang: '', assist: false, seen: {} };
+const fresh = { v: 1, name: '', color: 0, xp: 0, stars: {}, best: {}, free: {}, daily: {}, streak: 0, lastDay: '', sfx: true, music: true, vib: true, lang: '', assist: false, seen: {} };
 let data;
 try { data = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { data = { ...fresh }; }
-for (const k of ['stars', 'best']) if (data[k]?.gesell) { data[k].malte ??= data[k].gesell; delete data[k].gesell; } // renamed patient
+for (const k of ['stars', 'best']) for (const old of ['gesell', 'malte']) if (data[k]?.[old]) { data[k].carl ??= data[k][old]; delete data[k][old]; } // renamed patient
 export const store = data;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: keep it in memory */ } }
 

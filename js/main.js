@@ -17,7 +17,9 @@ const SVG = { star: 'M12 2.2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.4l-6.1 3.4 1.4-
 function icon(n, fill) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', SVG[n]); if (fill) { p.setAttribute('fill', 'currentColor'); } else { p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '2.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round'); } s.append(p); return s; }
 
 /** Tool icons: outlines on a 32 grid, `o` marks the parts drawn in the accent colour. */
+const MAD = ['😌', '😐', '😠', '😡', '🤬'];
 const TICON = {
+  hand: ['M4.5 22.5 10.5 14.5a3 3 0 0 1 4.8 3.6L9 26.5', 'M27.5 22.5 21.5 14.5a3 3 0 0 0-4.8 3.6L23 26.5', 'o M16 10.5v-5', 'o M11.5 9.5 9.8 6.5', 'o M20.5 9.5 22.2 6.5'],
   steam: ['M9 13h13a4 4 0 014 4v7a4 4 0 01-4 4H13a4 4 0 01-4-4z', 'o M12 9c-2-2 2-3 0-6M18 9c-2-2 2-3 0-6M24 9c-2-2 2-3 0-6'], pin: ['M17 15l9-10 2 2-10 9z', 'M16 12l5 5', 'o M17.500 15.500L4 28'], loop: ['M13 19L27 5', 'o M4.500 23a5 3.600 -45 1010-5.500 5 3.600 -45 10-10 5.500z'], twz: ['M27 4C19 9 11 16 5 27', 'M27 4C24 13 17 21 5 27', 'o M5 27l4-3.500'],
   strip: ['M3 13c4-4 7-2 9-5 2-3 6-3 8 0 2 3 5 1 9 5v7c-4 3-7 1-9 3-2 2-6 2-8 0-2-2-5 0-9-3z', 'o M11 15v.01M16 13v.01M21 15v.01M13 19v.01M19 19v.01'], vac: ['M14 13l5 5 8-8a3.500 3.500 0 00-5-5z', 'M14 13l-5 4 6 6 4-5', 'o M8 20l-4 4M12 24l-4 4M7 25v.01'], wipe: ['M6 8h16l4 4v13H10l-4-4z', 'M22 8v4h4', 'o M10 13h7M10 17h11'], cream: ['M7 15h18v10a3 3 0 01-3 3H10a3 3 0 01-3-3z', 'M5.500 11h21v4h-21z', 'o M12 11c0-5 5-3 5-8 3 3 4 5 3 8'],
 };
@@ -50,24 +52,27 @@ function home(keep) {
   if (!keep) attract(); const L = level(store.xp), today = store.daily[dayKey()];
   show('home', h('div.brand', {}, h('h1', {}, 'Pimple', h('br'), 'Doctor'), h('p', {}, t('tagline'))),
     h('nav.menu', {},
-      btn('big.coral', career, h('b', {}, t('career')), h('small', {}, t('careerSub'))),
+      btn('big.coral', () => career(), h('b', {}, t('career')), h('small', {}, t('careerSub'))),
       btn('big.sun', multi, h('b', {}, t('multi')), h('small', {}, t('multiSub'))),
-      h('div.row', {}, btn('mid', daily, h('b', {}, t('daily')), h('small', {}, today ? t('dailyBest', { n: num(today) }) : t('dailySub'))), btn('mid', () => solo({ mode: 'zen', level: 2, patients: [PATIENTS[(Math.random() * PATIENTS.length) | 0].id], cd: 0 }), h('b', {}, t('zen')), h('small', {}, t('zenSub'))))),
+      h('div.row', {}, btn('mid', daily, h('b', {}, t('daily')), h('small', {}, today ? t('dailyBest', { n: num(today) }) : t('dailySub'))), btn('mid', () => career(true), h('b', {}, t('zen')), h('small', {}, t('zenSub'))))),
     h('footer.foot', {}, h('div.lv', { title: `${L.at} / ${L.need}` }, h('span', {}, t('level', { n: L.l })), h('i', { css: { '--p': L.at / L.need } })), store.streak > 1 && store.lastDay >= yesterday() && h('span.streak', {}, t('streak', { n: store.streak })), h('span.sp'), btn('round', settings, icon('gear')), btn('round', about, icon('info'))));
   labelIcons();
 }
 function labelIcons() { ui.querySelectorAll('.foot .round').forEach((b, i) => b.setAttribute('aria-label', t(i ? 'about' : 'settings'))); }
 const yesterday = () => dayKey(new Date(Date.now() - 864e5));
 
-function career() {
+/** The waiting room. free: no clock, everybody can be chosen. */
+function career(free = false) {
   const got = (i) => store.stars[PATIENTS[i].id] || 0;
-  show('career', topbar(t('career'), () => home(true)), h('ol.patients', {}, PATIENTS.map((p, i) => {
-    const open = i < 4 || got(i - 1) > 0; // the first four are always there
-    return h('li', {}, h('button.patient', { type: 'button', 'aria-disabled': open ? null : 'true', onclick: () => { snd.unlock(); snd.click(); if (!open) return toast(t('locked')); startCareer(i); } },
-      h('span.mug', { 'aria-hidden': 'true' }, h('img', { src: `img/patients/${p.id}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), !open && h('span.lk', {}, icon('lock'))), h('b', {}, p.name), open ? stars(got(i)) : null, open && store.best[p.id] ? h('small', {}, t('best', { n: num(store.best[p.id]) })) : null));
+  const tab = (v, k) => h('button', { type: 'button', 'aria-pressed': String(v === free), onclick: () => { snd.unlock(); snd.click(); if (v !== free) career(v); } }, t(k));
+  show('career', topbar(t('career'), () => home(true)), h('div.seg', { role: 'group' }, tab(false, 'timed'), tab(true, 'zen')), free && h('p.center.segsub', {}, t('zenInfo')), h('ol.patients', {}, PATIENTS.map((p, i) => {
+    const top = free ? store.free[p.id] : store.best[p.id], open = free || i < 4 || got(i - 1) > 0; // the first four are always there
+    return h('li', {}, h('button.patient', { type: 'button', 'aria-disabled': open ? null : 'true', onclick: () => { snd.unlock(); snd.click(); if (!open) return toast(t('locked')); free ? startFree(i) : startCareer(i); } },
+      h('span.mug', { 'aria-hidden': 'true' }, h('img', { src: `img/patients/${p.id}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), !open && h('span.lk', {}, icon('lock'))), h('b', {}, p.name), open && !free ? stars(got(i)) : null, open && top ? h('small', {}, t('best', { n: num(top) })) : null));
   })));
 }
 const startCareer = (i) => solo({ mode: 'career', level: i, patients: [PATIENTS[i].id], ix: i });
+const startFree = (i) => solo({ mode: 'zen', level: Math.min(i, 4), patients: [PATIENTS[i].id], ix: i, free: true });
 function daily() { const k = dayKey(), s = hashStr('daily' + k); solo({ mode: 'daily', level: 3, seed: s, patients: [PATIENTS[s % PATIENTS.length].id], day: k }); }
 
 function profileForm() {
@@ -120,8 +125,8 @@ function solo(o) {
   stopSession(); play.assist = !!o.menu || store.assist; const me = { id: 'me', name: profile().name, color: store.color }; session = { kind: 'solo', o };
   play.begin({ mode: o.mode, me: 'me', players: [me], patients: o.patients, menu: o.menu, claim: (id, q) => ref?.claim('me', id, q) });
   const mine = {}; session.token = mine;
-  play.boot = stage.prepare(PATIENTS.find((p) => p.id === o.patients[0])).then(() => { if (session?.token !== mine) return; ref = new Referee({ mode: o.mode, seed: o.seed ?? randomSeed(), level: o.level, patients: o.patients, players: [{ id: 'me' }], cd: o.cd ?? 3 }, (ev) => play.event(ev)); });
-  if (!o.menu) { show('play'); buildHud([me], o.mode); if (o.mode === 'career' && !store.seen.tools) { firstHints(); } else if (o.mode === 'career' && o.ix < 2) hint(t('h_order'), 6000); else if (o.mode !== 'career') hint(null); }
+  play.boot = stage.prepare(PATIENTS.find((p) => p.id === o.patients[0])).then(() => { if (session?.token !== mine) return; ref = new Referee({ mode: o.mode, seed: o.seed ?? randomSeed(), level: o.level, patients: o.patients, players: [{ id: 'me' }], cd: o.cd ?? 0 }, (ev) => play.event(ev)); });
+  if (!o.menu) { show('play'); buildHud([me], o.mode); if (o.mode === 'career' && !store.seen.tools) { firstHints(); } else if (o.free) hint(t('zenInfo'), 6000); else if (o.mode === 'career' && o.ix < 2) hint(t('h_order'), 6000); else if (o.mode !== 'career') hint(null); }
 }
 function startMulti(info) {
   stopSession(); play.assist = store.assist; autoN = -1; session = { kind: 'room', info }; play.begin({ mode: info.mode, me: info.me, players: info.players, patients: info.patients, claim: (id, q) => room.claim(id, q) });
@@ -129,15 +134,15 @@ function startMulti(info) {
 }
 const H = {};
 function buildHud(players, mode) {
-  H.mode = mode; H.scoreV = 0; H.scoreT = 0; H.max = 0; H.shown = ''; hud.hidden = false; fx.replaceChildren(); const multiP = players.length > 1;
-  H.score = h('b.score', {}, '0'); H.combo = h('div.combo'); H.time = h('div.time' + (mode === 'zen' ? '.zen' : ''), {}, h('span')); H.fever = h('div.fever', {}, h('i')); H.list = h('ul.rank'); H.hint = h('p.hint', { role: 'status' }); H.pain = h('div.pain', { title: t('pain') }, h('i')); H.tools = h('div.tools', { role: 'toolbar', 'aria-label': t('tools') }, TOOLS.map((k, i) => h('button.tool', { type: 'button', 'data-k': k, 'aria-label': t('t_' + k), title: `${t('t_' + k)} (${i + 1})`, onclick: () => { snd.unlock(); snd.click(); play.setTool(k); } }, toolIcon(k), h('kbd', {}, String(i + 1)))), H.tname = h('span.tname')); H.big = h('div.bigword'); H.multi = multiP;
+  H.warned = false; H.mode = mode; H.scoreV = 0; H.scoreT = 0; H.max = 0; H.shown = ''; hud.hidden = false; fx.replaceChildren(); const multiP = players.length > 1;
+  H.score = h('b.score', {}, '0'); H.combo = h('div.combo'); H.time = h('div.time' + (mode === 'zen' ? '.zen' : ''), {}, h('span')); H.fever = h('div.fever', {}, h('i')); H.list = h('ul.rank'); H.hint = h('p.hint', { role: 'status' }); H.pain = h('div.pain', { role: 'meter', 'aria-label': t('pain') }, h('b', { 'aria-hidden': 'true' }, MAD[0]), h('span', {}, h('i')), h('small', {}, t('pain'))); H.tools = h('div.tools', { role: 'toolbar', 'aria-label': t('tools') }, TOOLS.map((k, i) => h('button.tool', { type: 'button', 'data-k': k, 'aria-label': t('t_' + k), title: `${t('t_' + k)} (${i + 1})`, onpointerdown: (e) => { if (e.button) return; e.preventDefault(); try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* not captured */ } snd.unlock(); snd.click(); play.setTool(k); }, onclick: (e) => { if (!e.detail) play.setTool(k); } }, toolIcon(k), h('kbd', {}, String(i + 1)))), H.tname = h('span.tname')); H.big = h('div.bigword'); H.multi = multiP;
   hud.replaceChildren(h('div.left', {}, H.score, H.combo), h('div.mid', {}, H.time, H.fever), h('div.right', {}, btn('round', pause, icon('pause'))), H.pain, H.tools, multiP ? H.list : '', multiP ? h('div.emotes', {}, EMO.map((e, i) => btn('emo', () => { room.emote(i); emote(room.me, i); }, e))) : '', H.big, H.hint);
   hud.querySelector('.round').setAttribute('aria-label', t('pause')); view.tool(play.tool); H.players = new Map(players.map((p) => [p.id, p]));
 }
 const EMO = ['😂', '🤢', '👏', '😱'];
 function hideHud() { hud.hidden = true; document.body.classList.remove('hot'); }
 let hintT; function hint(s, ms = 4200) { clearTimeout(hintT); if (!H.hint) return; H.hint.textContent = s || ''; H.hint.classList.toggle('on', !!s); if (s) hintT = setTimeout(() => H.hint.classList.remove('on'), ms); }
-function firstHints() { const g = play.gen, at = (ms, k, tool) => setTimeout(() => { if (play.gen === g && screen === 'play') { hint(t(k), 7000); if (tool) pulse(tool, 6000); } }, ms); at(200, 'h_steam', 'steam'); at(8500, 'h_strip', 'strip'); at(17500, 'h_loop', 'loop'); at(26500, 'h_pin', 'pin'); at(36000, 'h_twz', 'twz'); at(45000, 'h_view'); setTimeout(() => { if (play.gen === g) { store.seen.tools = 1; save(); } }, 40000); }
+function firstHints() { const g = play.gen, at = (ms, k, tool) => setTimeout(() => { if (play.gen === g && screen === 'play') { hint(t(k), 7000); if (tool) pulse(tool, 6000); } }, ms); at(200, 'h_hand', 'hand'); at(8500, 'h_pin', 'pin'); at(17500, 'h_loop', 'loop'); at(26500, 'h_strip', 'strip'); at(36000, 'h_steam', 'steam'); at(45000, 'h_twz', 'twz'); at(54000, 'h_view'); setTimeout(() => { if (play.gen === g) { store.seen.tools = 1; save(); } }, 40000); }
 /** Lets a tool in the tray wiggle. */
 function pulse(k, ms = 1800) { const e = H.tools?.querySelector(`[data-k=${k}]`); if (!e) return; e.classList.add('pulse2'); clearTimeout(e.pt); e.pt = setTimeout(() => e.classList.remove('pulse2'), ms); }
 function word(s, cls = '') { const w = h('span' + (cls && '.' + cls), {}, s); H.big.replaceChildren(w); setTimeout(() => w.remove(), 1500); }
@@ -145,6 +150,14 @@ function float(pos, cls, ...kids) { if (fx.childElementCount > 40) fx.firstChild
 function emote(id, n) { if (!EMO[n] || !H.list || hud.hidden) return; const p = H.players?.get(id); const e = h('div.f.emote', { css: { left: 12 + Math.random() * 30 + '%', top: '62%', '--c': GLOVES[p?.color ?? 0].c } }, h('span', {}, EMO[n]), h('small', {}, p?.name || '')); fx.append(e); setTimeout(() => e.remove(), 2200); }
 
 const RING = (() => { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '-50 -50 100 100'); s.setAttribute('class', 'ring'); const arc = (c) => { const e = document.createElementNS(ns, 'circle'); e.setAttribute('r', 40); e.setAttribute('class', c); e.setAttribute('pathLength', 100); s.append(e); return e; }; const bg = arc('bg'), sweet = arc('sweet'), val = arc('val'); document.body.append(s); return { s, sweet, val, bg }; })();
+/** On phones the finger hides the spot, so a magnifier above it shows what happens. */
+const LOUPE = { el: $('#loupe'), D: 168, Z: 1.75, on: false, x: 0, y: 0 };
+function loupe() {
+  const L = LOUPE, f = play.focus, P = play.ptr; if (L.on !== !!f) { L.on = !!f; L.el.classList.toggle('on', L.on); } if (!f) return; const R = L.D / 2, top = P.y - R - 62;
+  let x = P.x, y = top; if (top < R + 8) { y = Math.max(R + 8, P.y - 20); x = P.x + (P.x < innerWidth / 2 ? 1 : -1) * (R + 58); } L.x = Math.max(R + 6, Math.min(innerWidth - R - 6, x)); L.y = y; L.f = f;
+  const px = Math.min(3, devicePixelRatio || 1), n = Math.round(L.D * px), g = L.g ||= L.el.getContext('2d'), k = stage.canvas.width / innerWidth, w = (L.D / L.Z) * k; if (L.el.width !== n) L.el.width = L.el.height = n;
+  g.imageSmoothingQuality = 'high'; g.fillStyle = '#2a3132'; g.fillRect(0, 0, n, n); g.drawImage(stage.canvas, f[0] * k - w / 2, f[1] * k - w / 2, w, w, 0, 0, n, n); L.el.style.transform = `translate(${L.x - R}px,${L.y - R}px)`;
+}
 const view = { // callbacks used by Play
   count(n) { word(n || t('go'), 'count'); if (n === 0 && H.mode === 'career') return; },
   points(pos, ev, type) {
@@ -154,7 +167,8 @@ const view = { // callbacks used by Play
   tool(k) { if (!H.tools) return; for (const e of H.tools.querySelectorAll('.tool')) e.setAttribute('aria-pressed', String(e.dataset.k === k)); H.tname.textContent = t('t_' + k); },
   need(k) { if (H.need === k || !H.tools) return; H.need = k; for (const e of H.tools.querySelectorAll('.tool')) e.classList.toggle('need', e.dataset.k === k); },
   say(k, tool) { if (play.menu) return; hint(t(k), 2600); if (tool) pulse(tool); },
-  pain(v) { if (!H.pain || play.menu) return; H.pain.firstChild.style.setProperty('--p', v); H.pain.classList.toggle('high', v > 0.6); },
+  pain(v) { if (!H.pain || play.menu) return; H.pain.style.setProperty('--p', v); H.pain.classList.toggle('high', v > 0.6); H.pain.setAttribute('aria-valuenow', String(Math.round(v * 100))); const f = MAD[Math.min(MAD.length - 1, Math.floor(v * MAD.length))], e = H.pain.firstChild; if (e.textContent !== f) { e.textContent = f; if (v > 0.1) { H.pain.classList.remove('bump'); void H.pain.offsetWidth; H.pain.classList.add('bump'); } } if (v > 0.6 && !H.warned) { H.warned = true; hint(t(session?.kind === 'room' ? 'mad' : 'madKo'), 3600); } },
+  ko() { H.warned = true; hint(null); word(t('ko'), 'boss'); },
   flinch() { word(t('flinch'), 'boss'); hint(t('flinchSub'), 2600); }, steamed() { hint(t('steamed'), 2600); },
   aftercare() { word(t('aftercare'), 'clean'); hint(t('h_care'), 6000); pulse('wipe', 5000); pulse('cream', 7000); },
   strip(n) { word(t('stripN', { n }), 'boss'); },
@@ -167,13 +181,13 @@ const view = { // callbacks used by Play
   clear(ev) { word(H.mode === 'team' ? t('next') : t('clean'), 'clean'); if (ev.time) { const e = h('em', {}, t('time', { n: Math.round(ev.time) })); H.time.append(e); setTimeout(() => e.remove(), 1500); } },
   ouch(pos) { float(pos, 'ouch', t('ouch')); }, stolen(n) { toast(t('stolen', { n })); },
   hint(k) { if (k === 'gold' && !play.menu && !store.seen.gold) { store.seen.gold = 1; save(); hint(t('h_gold')); } },
-  ring(pos, c, sw, bad) { RING.s.style.display = pos ? 'block' : 'none'; if (!pos) return; RING.s.style.transform = `translate(${pos[0]}px,${pos[1]}px) translate(-50%,-50%) rotate(-90deg)`; RING.sweet.setAttribute('stroke-dasharray', `0 ${sw[0] * 100} ${(sw[1] - sw[0]) * 100} 100`); RING.val.setAttribute('stroke-dasharray', `${Math.min(100, c * 100)} 100`); RING.sweet.style.display = sw[1] ? '' : 'none'; RING.s.classList.toggle('hot', !!sw[1] && c >= sw[0] && c <= sw[1]); RING.s.classList.toggle('over', !!bad || (sw[1] > 0 && c > sw[1])); },
+  ring(pos, c, sw, bad) { RING.s.style.display = pos ? 'block' : 'none'; if (!pos) return; if (LOUPE.on && LOUPE.f) pos = [LOUPE.x + (pos[0] - LOUPE.f[0]) * LOUPE.Z, LOUPE.y + (pos[1] - LOUPE.f[1]) * LOUPE.Z]; RING.s.style.transform = `translate(${pos[0]}px,${pos[1]}px) translate(-50%,-50%) rotate(-90deg)`; RING.sweet.setAttribute('stroke-dasharray', `0 ${sw[0] * 100} ${(sw[1] - sw[0]) * 100} 100`); RING.val.setAttribute('stroke-dasharray', `${Math.min(100, c * 100)} 100`); RING.sweet.style.display = sw[1] ? '' : 'none'; RING.s.classList.toggle('hot', !!sw[1] && c >= sw[0] && c <= sw[1]); RING.s.classList.toggle('over', !!bad || (sw[1] > 0 && c > sw[1])); },
   end(ev) { if (!play.menu) finish(ev); },
 };
 function pause() {
   if (screen === 'pause') return; const isRoom = session?.kind === 'room'; if (!isRoom) { if (ref) { ref.paused = true; } play.paused = true; }
   play.release(true); const resume = () => { if (ref) ref.paused = false; play.paused = false; show('play'); };
-  show('pause', sheet(h('h2.center', {}, t('pause')), h('button.big.coral', { type: 'button', 'data-focus': '', onclick: () => { snd.click(); resume(); } }, h('b', {}, t('resume'))), btn('mid', () => { play.paused = false; if (isRoom) { stopSession(); leaveRoom(); } else home(); }, h('b', {}, t(isRoom ? 'leave' : H.mode === 'zen' ? 'menu' : 'quit')))));
+  show('pause', sheet(h('h2.center', {}, t('pause')), h('button.big.coral', { type: 'button', 'data-focus': '', onclick: () => { snd.click(); resume(); } }, h('b', {}, t('resume'))), H.mode === 'zen' && !isRoom && ref?.match && btn('big.sun', () => { play.paused = false; ref.paused = false; show('play'); ref.match.finish(); }, h('b', {}, t('done'))), btn('mid', () => { play.paused = false; if (isRoom) { stopSession(); leaveRoom(); } else home(); }, h('b', {}, t(isRoom ? 'leave' : H.mode === 'zen' ? 'menu' : 'quit')))));
 }
 function gain(score) { const a = level(store.xp).l; store.xp += Math.round(score / 20); const b = level(store.xp).l; save(); if (b <= a) return null; return h('p.lvup', {}, t('levelUp', { n: b }), GLOVES.some((g) => g.lv > a && g.lv <= b) && h('small', {}, t('unlocked'))); }
 function finish(ev) {
@@ -184,12 +198,13 @@ function finish(ev) {
 const row = (k, v) => h('div', {}, h('dt', {}, t(k)), h('dd', {}, num(v)));
 function countUp(el, n) { const t0 = performance.now(); const f = (now) => { const k = Math.min(1, (now - t0) / 900); el.textContent = num(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; el.textContent = '0'; requestAnimationFrame(f); }
 function soloResults(ev, me, o) {
-  const id = o.patients[0], key = o.day || id, prev = (o.day ? store.daily[o.day] : store.best[id]) || 0, best = me.score > prev; let st = 0, note = null;
+  const id = o.patients[0], key = o.day || id, prev = (o.day ? store.daily[o.day] : o.free ? store.free[id] : store.best[id]) || 0, best = me.score > prev; let st = 0, note = null;
   if (o.day) { if (best) store.daily = { [o.day]: me.score }; if (store.lastDay !== o.day) { store.streak = store.lastDay === yesterday() ? store.streak + 1 : 1; store.lastDay = o.day; } if (store.streak > 1) note = h('p.center', {}, t('streak', { n: store.streak })); }
-  else { st = starsFor(o.ix, me.score); if (best) store.best[id] = me.score; store.stars[id] = Math.max(store.stars[id] || 0, st); const next = starGoals(o.ix).find((n) => me.score < n); if (next) note = h('p.center', {}, t('toStar', { n: num(next - me.score) })); }
-  const up = gain(me.score); snd.win(o.day ? true : st > 0); stage.char?.mood(st > 0 || o.day ? 'happy' : 'ouch', 2.5); const big = h('output.total', {}, '0');
-  show('result', sheet(h('p.diag', {}, o.day ? t('daily') : t('d' + st)), !o.day && stars(st, true), big, h('p.center', {}, t('points'), best && prev > 0 ? h('mark', {}, t('newBest')) : ''), h('dl.stats', {}, row('r_pops', me.pops), row('r_perfect', me.perfect), row('r_combo', me.best), row('r_care', me.care || 0)), note, up,
-    h('div.row', {}, btn('mid', () => solo(o), h('b', {}, t('again'))), o.day ? btn('big.coral', () => share({ text: t('shareText', { d: o.day, n: num(me.score) }), url: location.origin + location.pathname }, t('shareCopied')), h('b', {}, t('share'))) : st > 0 && o.ix < PATIENTS.length - 1 ? btn('big.coral', () => startCareer(o.ix + 1), h('b', {}, t('nextP'))) : null), btn('link', () => (o.day ? home() : (attract(), career())), t('menu')))); countUp(big, me.score); void key;
+  else if (o.free) { if (best) store.free[id] = me.score; if (ev.ko) note = h('p.center', {}, t('koNote')); }
+  else { st = ev.ko ? 0 : starsFor(o.ix, me.score); if (best) store.best[id] = me.score; store.stars[id] = Math.max(store.stars[id] || 0, st); const next = starGoals(o.ix).find((n) => me.score < n); if (ev.ko) note = h('p.center', {}, t('koNote')); else if (next) note = h('p.center', {}, t('toStar', { n: num(next - me.score) })); }
+  const up = gain(me.score); snd.win(ev.ko ? false : o.day || o.free ? true : st > 0); stage.char?.mood(!ev.ko && (st > 0 || o.day || o.free) ? 'happy' : 'ouch', 2.5); const big = h('output.total', {}, '0');
+  show('result', sheet(h('p.diag', {}, ev.ko ? t('koTitle', { n: PATIENTS.find((p) => p.id === id).name }) : o.day ? t('daily') : o.free ? t('zen') : t('d' + st)), !o.day && !o.free && stars(st, true), big, h('p.center', {}, t('points'), best && prev > 0 ? h('mark', {}, t('newBest')) : ''), h('dl.stats', {}, row('r_pops', me.pops), row('r_perfect', me.perfect), row('r_combo', me.best), row('r_care', me.care || 0)), note, up,
+    h('div.row', {}, btn('mid', () => solo(o), h('b', {}, t('again'))), o.day ? btn('big.coral', () => share({ text: t('shareText', { d: o.day, n: num(me.score) }), url: location.origin + location.pathname }, t('shareCopied')), h('b', {}, t('share'))) : st > 0 && o.ix < PATIENTS.length - 1 ? btn('big.coral', () => startCareer(o.ix + 1), h('b', {}, t('nextP'))) : null), btn('link', () => (o.day ? home() : (attract(), career(!!o.free))), t('menu')))); countUp(big, me.score); void key;
 }
 function roomResults(ev, me) {
   const team = session.info.mode === 'team', top = ev.players[0], win = top?.id === play.me, tie = ev.players[1]?.score === top?.score; const P = play.players; snd.win(team || win); stage.char?.mood('happy', 3); const up = gain(me.score), total = ev.players.reduce((a, p) => a + p.score, 0);
@@ -210,7 +225,9 @@ async function boot() {
   // input
   const on = (e, f) => c.addEventListener(e, f, { passive: false }), pts = new Map(); let pid = null, turn = null, two = null; // pid works, turn rotates, two pinches
   const span = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  const fresh = () => { if (pid !== null) play.release(true); pts.clear(); pid = turn = two = null; play.turning = false; }; // a lost pointerup must never block the next press
   on('pointerdown', (e) => {
+    if (e.isPrimary && (e.pointerType !== 'mouse' || !(e.buttons & (e.buttons - 1)))) fresh();
     snd.unlock(); e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { /* synthetic event */ } const touch = e.pointerType !== 'mouse'; if (touch) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2 && !play.menu) { play.release(true); pid = turn = null; two = span(); play.turning = true; return; } if (pid !== null || turn || two) return;
     if (!play.menu && (e.button > 0 || !stage.pick(e.clientX, e.clientY))) { turn = { id: e.pointerId, x: e.clientX, y: e.clientY }; play.turning = true; return; } if (e.button > 0) return;
@@ -218,11 +235,12 @@ async function boot() {
   });
   on('pointermove', (e) => {
     if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (e.pointerType === 'mouse' && !e.buttons && (pid !== null || turn)) fresh();
     if (two) { if (pts.size < 2) return; const n = span(); stage.orbit((n.x - two.x) / innerWidth, (n.y - two.y) / innerHeight); stage.zoomBy(two.d / n.d, n.x, n.y); two = n; return; }
     if (turn) { if (turn.id === e.pointerId) { stage.orbit((e.clientX - turn.x) / Math.min(innerWidth, 1100), (e.clientY - turn.y) / innerHeight); turn.x = e.clientX; turn.y = e.clientY; } return; }
     if (pid === null || e.pointerId === pid) play.move(e.clientX, e.clientY, e.pointerType !== 'mouse');
   });
-  const up = (e) => { pts.delete(e.pointerId); if (two) { if (!pts.size) { two = null; play.turning = false; play.ptr.inside = false; } return; } if (turn?.id === e.pointerId) { turn = null; play.turning = false; return; } if (e.pointerId === pid) { pid = null; play.release(e.type !== 'pointerup'); } };
+  const up = (e) => { pts.delete(e.pointerId); if (two) { if (!pts.size) { two = null; play.turning = false; play.ptr.inside = false; } return; } if (turn?.id === e.pointerId) { turn = null; play.turning = false; return; } if (e.pointerId === pid) { pid = null; play.release(e.type !== 'pointerup'); if (document.elementFromPoint(e.clientX, e.clientY) !== c) play.ptr.inside = false; } };
   on('pointerup', up); on('pointercancel', up); on('pointerleave', () => { if (pid === null) play.ptr.inside = false; }); on('contextmenu', (e) => e.preventDefault()); on('wheel', (e) => { e.preventDefault(); if (!play.menu && screen === 'play') stage.zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.0022), e.clientX, e.clientY); }); on('dblclick', (e) => { if (!play.menu && !stage.pick(e.clientX, e.clientY)) { stage.resetView(); stage.view.tzoom = stage.home; } });
   document.addEventListener('touchmove', (e) => { if (e.target === c) e.preventDefault(); }, { passive: false }); document.addEventListener('gesturestart', (e) => e.preventDefault());
   addEventListener('keydown', (e) => { if (screen !== 'play' || e.ctrlKey || e.metaKey) return; const n = +e.key; if (e.key === 'Escape') pause(); else if (TOOLS[n - 1]) play.setTool(TOOLS[n - 1]); else if (e.key === '0') { stage.resetView(); stage.view.tzoom = stage.home; } else if (e.key.startsWith('Arrow')) { const k = e.key.slice(5); stage.orbit(k === 'Left' ? 0.06 : k === 'Right' ? -0.06 : 0, k === 'Up' ? 0.07 : k === 'Down' ? -0.07 : 0); } });
@@ -232,7 +250,7 @@ async function boot() {
     requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(0.05, raw), p = play.frame(dt), cu = play.onFace && !play.turning && !play.paused ? 'none' : play.turning ? 'grabbing' : 'default'; if (cu !== loop.c) c.style.cursor = loop.c = cu;
     if (session?.kind === 'room' && (cur += dt) > 0.08) { cur = 0; const key = JSON.stringify(p); if (key !== loop.k || (loop.n = (loop.n || 0) + 1) % 10 === 0) { loop.k = key; if (room.net) room.cursor(p); } }
     if (!hud.hidden) { if (H.scoreV !== H.scoreT) { H.scoreV += Math.ceil((H.scoreT - H.scoreV) * Math.min(1, dt * 14)); if (Math.abs(H.scoreT - H.scoreV) < 1) H.scoreV = H.scoreT; H.score.textContent = num(H.scoreV); } if (H.mode !== 'zen' && play.left >= 0) { const s = String(Math.ceil(play.left)); if (H.time.firstChild.textContent !== s) { H.time.firstChild.textContent = s; H.time.classList.toggle('low', play.left <= 10); } } }
-    stage.render(raw);
+    stage.render(raw); loupe();
   };
   attract(); await stage.prepare(PATIENTS.find((p) => p.id === play.o.patients[0])); requestAnimationFrame(loop); document.body.classList.add('ready');
   const r = cleanCode(new URLSearchParams(location.search).get('r')); if (r.length === 4) { if (!store.name) invited(r); else connect(t('connecting'), () => room.join(profile(), r)); } else home(true);

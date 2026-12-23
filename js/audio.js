@@ -71,6 +71,8 @@ export class Sound {
     g.connect(this.sfx); s.start(t); s.stop(t + d + 0.02);
   }
   ouch() { this.hiss({ type: 'lowpass', f: 700, to: 120, d: 0.2, v: 0.5 }); this.say([760, 1250, 380, 850], 215, 140, 0.42, 0.75); }
+  /** Sobbing: a long wail, short gasps, and sniffing it all back up. */
+  cry(secs = 4) { const g = this.cryN = (this.cryN || 0) + 1, at = (ms, f) => setTimeout(() => { if (g === this.cryN) f(); }, ms); for (let t = 0; t < secs - 0.6; t += 1.75) { const w = 300 - t * 14; at(t * 1000, () => this.say([820, 1300, 420, 1100], w, w * 0.72, 0.95, 0.7)); for (let k = 0; k < 3; k++) at(t * 1000 + 1000 + k * 170, () => this.say([560, 1500, 480, 1300], w * 0.95, w * 0.85, 0.11, 0.42)); at(t * 1000 + 1560, () => { this.hiss({ f: 500, to: 1900, d: 0.2, v: 0.3, q: 3 }); this.tone({ f: 95, to: 210, d: 0.18, v: 0.16, type: 'sawtooth' }); }); } }
   aah() { this.say([720, 1150, 500, 900], 150, 185, 0.7, 0.4); }
   grunt() { this.say([400, 1500, 350, 1300], 135, 120, 0.16, 0.16); }
   click() { this.tone({ f: 340, to: 620, d: 0.07, v: 0.2 }); }

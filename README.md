@@ -8,16 +8,19 @@ Ein 3D-Spiel für den Browser: Mitesser und Pickel ausdrücken, allein oder zusa
 
 | Taste | Werkzeug | Wofür |
 |---|---|---|
-| 1 | Dampfgerät | aufs Gesicht halten, öffnet die Poren: alles geht leichter und tut weniger weh |
-| 2 | Nadel | weiße Pickel und Zysten anstechen, Grießkörner entfernen |
-| 3 | Schlinge | auf Mitesser und geöffnete Pickel drücken und halten, loslassen, wenn der Ring grün ist |
-| 4 | Pinzette | eingewachsene Haare und dicke Pfropfen packen und **langsam** wegziehen |
-| 5 | Nasenstreifen | aufkleben, trocknen lassen, langsam zur Seite abziehen |
-| 6 | Sauger | über Mitesser fahren oder offene Zysten leeren, nicht stehen lassen |
-| 7 | Tuch | behandelte Stellen abwischen |
-| 8 | Creme | abgewischte Stellen beruhigen |
+| 1 | Finger | schnell und einfach: Mitesser, weiße Pickel und dicke Pfropfen drücken und halten |
+| 2 | Dampfgerät | aufs Gesicht halten, öffnet die Poren: alles geht leichter und tut weniger weh |
+| 3 | Nadel | weiße Pickel und Zysten anstechen, Grießkörner entfernen |
+| 4 | Schlinge | auf Mitesser und geöffnete Pickel drücken und halten, loslassen, wenn der Ring grün ist |
+| 5 | Pinzette | eingewachsene Haare und dicke Pfropfen packen und **langsam** wegziehen |
+| 6 | Nasenstreifen | aufkleben, trocknen lassen, langsam zur Seite abziehen |
+| 7 | Sauger | über Mitesser fahren oder angestochene Zysten leeren, nicht stehen lassen |
+| 8 | Tuch | behandelte Stellen abwischen |
+| 9 | Creme | abgewischte Stellen beruhigen |
 
-- Falsches Werkzeug, zu langes Drücken und hastiges Ziehen tun weh. Ist die Schmerzanzeige voll, macht der Patient Pause.
+- Nadel und Schlinge bringen mehr Punkte als die Finger. Eine Zyste braucht drei Schritte: anstechen, leer drücken, den Sack mit der Pinzette herausziehen.
+- Auf dem Handy zeigt eine Lupe über dem Finger, wo du drückst.
+- Falsches Werkzeug, zu langes Drücken und hastiges Ziehen machen den Patienten wütend. Ist die **Wut-Leiste** voll, ist er K.O.: Er heult Rotz und Wasser, und die Runde ist ohne Sterne vorbei (mit Mitspielern geht es nach dem Heulen weiter).
 - Neben dem Gesicht ziehen (oder rechte Maustaste, oder zwei Finger) dreht den Kopf, Mausrad oder zwei Finger zoomen, Taste 0 setzt zurück.
 - Wer nicht selbst wählen will: Einstellungen, „Werkzeug automatisch wählen“.
 - Eine lange Kombo bringt dich in den Modus „Locked in“.
@@ -27,7 +30,7 @@ Ein 3D-Spiel für den Browser: Mitesser und Pickel ausdrücken, allein oder zusa
 | Praxis | 12 Patienten, je 90 Sekunden, bis zu 3 Sterne |
 | Zusammen spielen | Duell oder Team, bis zu 6 Leute, per Link, Code oder offenem Raum, mit Bots |
 | Patient des Tages | für alle dasselbe Gesicht |
-| Zen | ohne Uhr |
+| Ohne Timer | jeder Patient frei wählbar, Schluss nur bei K.O. oder über Pause, Fertig |
 
 ## Auf GitHub Pages stellen
 
