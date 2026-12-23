@@ -29,6 +29,7 @@ PEOPLE = {
     'thomas': (4, .95, 1.12, dict(ears=.62, jaw=.5, long=.5)), 'sandrito': (12, .95, 1.1, dict(vee=1)), 'lotte': (58, .85, 1.02, {}), 'gerd': (47, 1.15, 1.26, dict(ears=.3, jaw=.3)),
     'amadou': (21, 1.0, 1.1, {}), 'carl': (64, 1.05, 1.12, dict(long=.7)), 'gerda': (33, 1.05, 1.1, {}), 'priya': (108, .85, 1.03, {}),
     'haruto': (71, .95, 1.04, dict(jaw=.3)), 'rosa': (95, 1.0, 1.12, {}), 'yuki': (12, .7, 1.0, {}), 'bruno': (117, 1.2, 1.3, dict(jaw=.6)),
+    'casimir': (26, .7, 1.03, dict(round=.75)), 'elijah': (83, .85, 1.06, dict(long=.55, vee=.4, jaw=.2)), 'oliver': (52, .6, 1.02, dict(round=1.15, ears=.15)),
 }
 
 def read(f):
@@ -57,6 +58,8 @@ def person(n, ids, seed, k, nose, sc):
     c2 = np.exp(-(x / 2.4) ** 2 - ((y + 7) / 1.7) ** 2) * (z > 5) * sc.get('jaw', 0); p[:, 2] += c2 * .35
     ve = sc.get('vee', 0) * (z > -9); p[:, 0] *= 1 + ve * (.07 * st(1.5, 6, y) - .19 * st(1.5, -7, y) * st(-13, -9.5, y))   # wide on top, narrow chin
     lo = sc.get('long', 0); p[:, 1] += -lo * .85 * st(-1, -7, y) + lo * .4 * st(7, 12, y); p[:, 0] *= 1 - lo * .035
+    ro = sc.get('round', 0) * (z > -9) * st(-13, -9.5, y); p[:, 0] *= 1 + ro * .085 * np.exp(-((y + 3.2) / 3.4) ** 2)   # full cheeks, short soft chin
+    ck = ro * np.exp(-((x - 4.3) / 2) ** 2 - ((y + 2.6) / 2.3) ** 2) * (z > 1); p[:, 2] += ck * .55; p[:, 0] += sg * ck * .25; p[:, 1] += ro * .75 * st(-1.5, -7, y)
     return p
 
 def normals(p, tr):

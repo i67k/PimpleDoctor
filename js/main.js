@@ -66,7 +66,7 @@ function career(free = false) {
   const got = (i) => store.stars[PATIENTS[i].id] || 0;
   const tab = (v, k) => h('button', { type: 'button', 'aria-pressed': String(v === free), onclick: () => { snd.unlock(); snd.click(); if (v !== free) career(v); } }, t(k));
   show('career', topbar(t('career'), () => home(true)), h('div.seg', { role: 'group' }, tab(false, 'timed'), tab(true, 'zen')), free && h('p.center.segsub', {}, t('zenInfo')), h('ol.patients', {}, PATIENTS.map((p, i) => {
-    const top = free ? store.free[p.id] : store.best[p.id], open = free || i < 4 || got(i - 1) > 0; // the first four are always there
+    const top = free ? store.free[p.id] : store.best[p.id], open = free || i < 7 || got(i - 1) > 0 || store.best[p.id] > 0; // the first seven are always there
     return h('li', {}, h('button.patient', { type: 'button', 'aria-disabled': open ? null : 'true', onclick: () => { snd.unlock(); snd.click(); if (!open) return toast(t('locked')); free ? startFree(i) : startCareer(i); } },
       h('span.mug', { 'aria-hidden': 'true' }, h('img', { src: `img/patients/${p.id}.webp`, alt: '', loading: 'lazy', width: 320, height: 320 }), !open && h('span.lk', {}, icon('lock'))), h('b', {}, p.name), open && !free ? stars(got(i)) : null, open && top ? h('small', {}, t('best', { n: num(top) })) : null));
   })));

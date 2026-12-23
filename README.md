@@ -27,7 +27,7 @@ Ein 3D-Spiel für den Browser: Mitesser und Pickel ausdrücken, allein oder zusa
 
 | Modus | |
 |---|---|
-| Praxis | 12 Patienten, je 90 Sekunden, bis zu 3 Sterne |
+| Praxis | 15 Patienten, je 90 Sekunden, bis zu 3 Sterne |
 | Zusammen spielen | Duell oder Team, bis zu 6 Leute, per Link, Code oder offenem Raum, mit Bots |
 | Patient des Tages | für alle dasselbe Gesicht |
 | Ohne Timer | jeder Patient frei wählbar, Schluss nur bei K.O. oder über Pause, Fertig |

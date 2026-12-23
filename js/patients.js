@@ -1,4 +1,4 @@
-// The twelve patients: a scanned head shape each (assets/face), everything else is painted by these numbers.
+// The fifteen patients: a scanned head shape each (assets/face), everything else is painted by these numbers.
 const base = { skin: '#d9a184', lip: '#b0605a', eye: '#6b7f4d', brow: '#4a2f20', browK: 1, hair: 'none', hairC: '#3b2618', hat: null, cloth: '#e9e4d8', cloth2: '#d9574a', shirt: '#5f7f8c', age: 0, blood: 1, mel: 1, freckles: 0, stubble: 0, stubbleC: '#2c1d16', acne: 0.25, oil: 0.5, voice: 1, more: 1 };
 const P = (id, name, o) => ({ ...base, id, name, ...o });
 export const PATIENTS = [
@@ -6,6 +6,9 @@ export const PATIENTS = [
   P('sandrito', 'Sandrito', { skin: '#c58a63', lip: '#a05850', eye: '#5a371f', brow: '#1f1410', browK: 1.25, hair: 'boxer', hairC: '#1a1210', earring: 1, shirt: '#2f5d50', stubble: 0.45, acne: 0.4, oil: 0.7 }),
   P('gerd', 'Gesell Gerd', { skin: '#dc9a80', lip: '#ad635b', eye: '#6d8496', brow: '#8d8276', hair: 'short', hairC: '#a39b90', age: 1, blood: 1.6, stubble: 0.55, stubbleC: '#a29a90', acne: 0.15, oil: 0.75, shirt: '#3f5272', voice: 0.85 }),
   P('carl', 'Carl', { skin: '#e8b69c', lip: '#bd6c66', eye: '#5c8fb5', brow: '#b08a55', browK: 0.8, hair: 'short', hairC: '#c9a467', freckles: 0.45, acne: 0.55, stubble: 0.2, stubbleC: '#a87f4c', shirt: '#8b3d3d', voice: 1.05 }),
+  P('casimir', 'Casimir', { skin: '#e4b094', lip: '#b9655f', eye: '#5b4a35', brow: '#2b1d16', browK: 0.85, hair: 'part', hairC: '#2a1c15', glasses: '#1d1a1c', rest: [-1.35, 1, 0, 0.12, 0, 0.02, 0, 0, 0], age: 0.55, blood: 1.15, acne: 0.4, stubble: 0.15, shirt: '#36507a', voice: 1.2 }),
+  P('elijah', 'Elijah', { skin: '#e2b8a2', lip: '#a8605f', eye: '#5d7a86', brow: '#17120f', browK: 0.9, hair: 'wolf', hairC: '#1a1413', pierced: true, jacket: true, blood: 0.8, acne: 0.6, oil: 0.65, stubble: 0.12, stubbleC: '#1f1714', shirt: '#17171a', rest: [0.18, 0, 0.12, 0, 0.18, 0, 0, 0, 0], voice: 0.95 }),
+  P('oliver', 'Oliver', { skin: '#edbda2', lip: '#c9706a', eye: '#5a92bd', brow: '#c39a5e', browK: 0.7, hair: 'short', hairC: '#dcbd7c', milk: 0.88, rest: [0.1, 0.2, 0, 0.9, 0, 0.1, 0, 0, 0.7], blood: 1.3, freckles: 0.3, acne: 0.45, shirt: '#e7793f', voice: 1.25 }),
   P('lotte', 'Lotte', { skin: '#ecbfa6', lip: '#c4686a', eye: '#4d80a8', brow: '#9a5a30', browK: 0.5, hair: 'short', hairC: '#a4633a', hat: 'turban', cloth: '#f2c14b', freckles: 1, acne: 0.35, shirt: '#fff8ea', voice: 1.5 }),
   P('amadou', 'Amadou', { skin: '#7b4b33', lip: '#7d4640', eye: '#3a2114', brow: '#120c0a', hair: 'short', hairC: '#120d0b', hat: 'band', cloth: '#2f9c8c', stubble: 0.3, stubbleC: '#0c0807', acne: 0.3, blood: 0.6, oil: 0.9, shirt: '#e5b04a' }),
   P('gerda', 'Gerda', { skin: '#e2b19b', lip: '#b8494f', eye: '#75899a', brow: '#b5aca2', browK: 0.4, hair: 'short', hairC: '#d3ccc2', hat: 'turban', cloth: '#a98bd0', age: 1.25, blood: 1.2, acne: 0.1, oil: 0.3, shirt: '#ffffff', voice: 1.35 }),

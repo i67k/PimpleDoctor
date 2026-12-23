@@ -39,6 +39,13 @@ function eyeMaterial(color, lid) {
   }; return m;
 }
 
+/** Shrinks every tooth towards its gum: small teeth with little gaps. */
+function smallTeeth(pos, idx, k) {
+  const n = pos.length / 3, up = Int32Array.from({ length: n }, (_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < idx.length; i += 3) { const a = root(idx[i]); up[root(idx[i + 1])] = a; up[root(idx[i + 2])] = a; }
+  const box = new Map(); let mid = 0; for (let i = 0; i < n; i++) { const r = root(i), b = box.get(r) || [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let c = 0; c < 3; c++) { b[c * 2] = Math.min(b[c * 2], pos[i * 3 + c]); b[c * 2 + 1] = Math.max(b[c * 2 + 1], pos[i * 3 + c]); } box.set(r, b); mid += pos[i * 3 + 1] / n; }
+  const o = new Float32Array(pos.length); for (let i = 0; i < n; i++) { const b = box.get(root(i)), whole = b[1] - b[0] > 0.3, cy = (b[2] + b[3]) / 2 > mid ? b[3] : b[2]; o[i * 3] = whole ? pos[i * 3] : lerp((b[0] + b[1]) / 2, pos[i * 3], 0.95); o[i * 3 + 1] = lerp(cy, pos[i * 3 + 1], k); o[i * 3 + 2] = pos[i * 3 + 2]; } return o;
+}
+
 export class Character {
   constructor(p, face, d, base, skin) {
     this.p = p; this.face = face; this.skin = skin; this.base = base; const g = this.group = new T.Group(), inf = this.inf = new Array(MORPHS.length).fill(0); this.own = [];
@@ -46,7 +53,8 @@ export class Character {
     this.mk = mk; const info4 = (base.info4 ||= (() => { const n = base.info.length / 3, o = new Float32Array(n * 4); for (let i = 0; i < n; i++) o.set([base.info[i * 3], base.info[i * 3 + 1], base.info[i * 3 + 2], 0], i * 4); return o; })());
     const head = this.head = mk(d.pos, d.nor, base.tri, base.mp, base.mn, skin.mat, { uv: [base.uv, 2], aInfo: [info4, 4], aRest: [base.rest, 3] }); head.castShadow = head.receiveShadow = true;
     const std = (o) => new T.MeshStandardMaterial(o), part = (k, mat) => mk(d.parts[k], null, base.parts[k].idx, base.parts[k].morphs, null, mat, { uv: [base.parts[k].uv, 2] });
-    part('mouth', std({ color: '#5a1d1d', roughness: 0.3, side: T.DoubleSide })).receiveShadow = true; part('teeth', std({ color: '#cdbfa6', roughness: 0.3 })).receiveShadow = true;
+    const milk = p.milk ? smallTeeth(d.parts.teeth, base.parts.teeth.idx, p.milk) : null;
+    part('mouth', std({ color: '#5a1d1d', roughness: 0.3, side: T.DoubleSide })).receiveShadow = true; { const m = part('teeth', std({ color: milk ? '#ded4c0' : '#cdbfa6', roughness: 0.3 })); m.receiveShadow = true; if (milk) { m.geometry.setAttribute('position', attr(milk, 3)); m.geometry.computeVertexNormals(); } }
     part('lac', new T.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.12, clearcoat: 1, depthWrite: false }));
     this.lashes(d, base); this.eyes(p, base.eyes[p.id]); this.brow(d, base); this.dress(d);
     if (p.hair !== 'none') g.add(buildHair(p.hair, p.hairC, d, base.rest, base.tri, p.hat && { band: p.hat === 'band', y: RIM[p.hat], tilt: TILT }));
@@ -54,7 +62,28 @@ export class Character {
       let b = 0; for (let i = 0; i < d.pos.length; i += 3) { const y = base.rest[i + 1], z = base.rest[i + 2]; if (y > -0.42 && y < -0.35 && z > -1.1 && z < 0 && d.pos[i] > d.pos[b]) b = i; }
       const m = new T.Mesh(new T.TorusGeometry(0.075, 0.0115, 20, 64), new T.MeshStandardMaterial({ color: '#f3c04a', metalness: 1, roughness: 0.16, envMapIntensity: 3 })); m.position.set(d.pos[b] - 0.012, d.pos[b + 1] - 0.05, d.pos[b + 2] + 0.01); m.rotation.y = 0.35; m.castShadow = true; g.add(m); this.ring = m;
     }
+    this.studs = []; if (p.glasses) this.glasses(p.glasses, base.eyes[p.id]); if (p.pierced) this.pierce(d, base);
     this.x = { blink: 0, squint: 0, up: 0, down: 0, smile: 0, frown: 0, open: 0, sneer: 0, stretch: 0, upper: 0, lx: 0, ly: 0 }; this.look = [0, 0]; this.blinkIn = 2; this.moodT = 0; this.mood('calm', 1e9); this.pose();
+  }
+  /** Round frames that rest on the nose. */
+  glasses(color, e) {
+    const mat = new T.MeshPhysicalMaterial({ color, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.05 }), glass = new T.MeshPhysicalMaterial({ color: '#dfeaf0', roughness: 0.02, transparent: true, opacity: 0.07, clearcoat: 1, clearcoatRoughness: 0.01, envMapIntensity: 1.6, depthWrite: false }), R = 0.232, G = new T.Group(), f = this.face, add = (g, m, s = true) => { const q = new T.Mesh(g, m); q.castShadow = s; q.frustumCulled = false; G.add(q); return q; };
+    const cx = (e[0] - e[4]) / 2, y = (e[1] + e[5]) / 2 - 0.012; let z = 0; for (const s of [1, -1]) for (let i = 0; i < 32; i++) { const a = (i / 32) * 6.283; z = Math.max(z, f.height(s * cx + Math.cos(a) * R, y + Math.sin(a) * R)); } z -= 0.02;
+    const at = (s, a, r = R) => V(s * (cx + Math.cos(a) * r), y + Math.sin(a) * r, z - 0.07 * Math.max(0, Math.cos(a)) ** 2 + 0.012);
+    for (const s of [1, -1]) {
+      add(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => at(s, (i / 40) * 6.2832)), true), 120, 0.0165, 14, true), mat); const l = add(new T.SphereGeometry(1, 40, 24), glass, false); l.scale.set(R * 0.97, R * 0.97, 0.018); l.position.set(s * cx, y, z - 0.01); l.rotation.y = s * 0.14; l.renderOrder = 7;
+      const o = at(s, 0.25, R + 0.012), ear = V(s * 1.0, y - 0.06, -0.8); add(new T.TubeGeometry(new T.CatmullRomCurve3([o, V(s * (cx + R + 0.09), o.y + 0.01, z - 0.13), V(s * 0.95, y + 0.03, z - 0.62), V(s * 1.01, y + 0.01, -0.4), ear]), 50, 0.0145, 10), mat); const h = add(new T.SphereGeometry(0.024, 16, 12), mat); h.position.copy(o);
+    }
+    const b = at(1, 2.75), c = at(-1, 2.75), m = V(0, y + 0.125, Math.max(z, f.height(0, y + 0.11)) + 0.035); add(new T.TubeGeometry(new T.CatmullRomCurve3([b, m, c]), 40, 0.0155, 12), mat); this.group.add(G);
+  }
+  /** Rings and studs; those in the face move with the skin. */
+  pierce(d, base) {
+    const steel = new T.MeshStandardMaterial({ color: '#d5d9dd', metalness: 1, roughness: 0.14, envMapIntensity: 3 }), f = this.face, put = (g, x, y, z, rx = 0, ry = 0, rz = 0, v = -1) => { const m = new T.Mesh(g, steel); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; m.frustumCulled = false; this.group.add(m); if (v >= 0) this.studs.push({ m, v, p: m.position.clone() }); return m; }, ball = (r) => new T.SphereGeometry(r, 20, 14);
+    let ny = -0.2; while (ny > -0.45 && f.height(0, ny) - f.height(0, ny - 0.02) < 0.05) ny -= 0.01; const nz = f.height(0, ny + 0.02), nv = f.vertex(0, ny + 0.03); // septum ring: finds the tip of the nose, then the step to the lip
+    put(new T.TorusGeometry(0.052, 0.0085, 14, 40, 4.9), 0, ny - 0.035, nz - 0.055, 0.25, 0, 4.0 - 0.02, nv); for (const s of [1, -1]) put(ball(0.0135), s * 0.034, ny - 0.077, nz - 0.055, 0, 0, 0, nv);
+    let ly = -0.5, lo = 9; for (let y = -0.62; y > -0.8; y -= 0.01) { const z = f.height(0, y); if (z < lo) { lo = z; ly = y; } } for (const s of [1, -1]) { const x = s * 0.17, y = ly + 0.055; put(new T.TorusGeometry(0.038, 0.0075, 12, 32), x, y, f.height(x, y) - 0.002, 0, 1.45, 0, f.vertex(x, y)); } // two rings below the lip
+    { const i = 5, x = 0.56, y = 0.5; void i; for (const [dx, dy] of [[0, 0.055], [0.02, -0.05]]) put(ball(0.0165), x + dx, y + dy, f.height(x + dx, y + dy) + 0.008, 0, 0, 0, f.vertex(x + dx, y + dy)); } // brow barbell
+    for (const s of [1, -1]) for (const [y0, r, k] of [[-0.39, 0.06, 1], [-0.27, 0.042, 1], [-0.14, 0.036, 1], [0.12, 0.034, 0.9], [0.22, 0.034, 0.9]]) { let b = -1; for (let i = 0; i < d.pos.length; i += 3) { const y = base.rest[i + 1], z = base.rest[i + 2]; if (Math.abs(y - y0) < 0.03 && z > -1.1 && z < 0 && s * d.pos[i] > 0.5 && (b < 0 || s * d.pos[i] > s * d.pos[b])) b = i; } if (b >= 0) put(new T.TorusGeometry(r, 0.0085, 12, 36), d.pos[b] - s * 0.008, d.pos[b + 1] - r * 0.6 * k, d.pos[b + 2], 0, 0.35 * s); }
   }
   lashes(d, base) {
     // the model brings lash cards; paint fine tapered hairs on them
@@ -88,18 +117,31 @@ export class Character {
     const print = p.print === 'clock' ? clockShirt(p.shirt) : null, sm = fabric(print ? '#ffffff' : p.shirt, jersey(), 95, 70, 0.7);
     const torso = (u, v) => { const a = u * 6.2832, c = Math.cos(a), s = Math.sin(a), t = v, sh = smooth(0, 0.42, t), dn = Math.max(0, t - 0.34) / 0.66; const nx = 0.9, nz = c > 0 ? 0.6 : 0.96, X = lerp(nx, 2.12, Math.pow(sh, 0.8)), Z = lerp(nz, c > 0 ? 0.98 : 1.15, sh), e = lerp(1, 0.78, sh); const x = Math.sign(s) * Math.pow(Math.abs(s), e) * X, z = Math.sign(c) * Math.pow(Math.abs(c), e) * Z - 0.42 + 0.12 * c; let y = -1.4 - 0.58 * Math.pow(sh, 1.6) - dn * 2.7 - 0.27 * Math.max(0, c) * (1 - sh) - 0.05 * sh * Math.max(0, c); const w = sh * (0.035 * Math.sin(x * 5.5 + y * 3.3 + Math.sin(y * 4) * 1.5) + 0.02 * Math.sin(x * 11 - y * 7)); return [x, y + w * 0.2, z + w * Math.sign(c || 1)]; };
     const shirt = loft(70, 140, torso, sm); if (print) { const q = shirt.geometry.attributes, uv2 = new Float32Array(q.position.count * 2); for (let i = 0; i < q.position.count; i++) { uv2[i * 2] = 0.5 + q.position.getX(i) / 1.9; uv2[i * 2 + 1] = 1 - (-1.66 - q.position.getY(i)) / 1.9; } shirt.geometry.setAttribute('uv1', attr(uv2, 2)); print.channel = 1; sm.map = print; }
+    if (p.jacket) this.jacket(loft, torso, add);
     loft(10, 120, (u, v) => { const q = torso(u, 0.004), a = v * 6.2832, s = Math.sin(u * 6.2832), c = Math.cos(u * 6.2832); return [q[0] + s * 0.028 * Math.cos(a), q[1] + 0.012 + 0.052 * Math.sin(a), q[2] + c * 0.028 * Math.cos(a)]; }, fabric(print ? '#a9782f' : new T.Color(p.shirt).multiplyScalar(0.82), jersey(), 120, 2, 0.8));
+  }
+  /** Black leather jacket, worn open, with collar, lapels and zips. */
+  jacket(loft, torso, add) {
+    const grain = once('leather', () => { const t = canvasTex(512, 512, (g, r) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { const x = r() * 512, y = r() * 512, k = 90 + r() * 90 | 0; g.strokeStyle = `rgb(${k},${k},${k})`; g.lineWidth = 0.8 + r(); g.beginPath(); g.ellipse(x, y, 3 + r() * 5, 2 + r() * 4, r() * 3, 0, 7); g.stroke(); } }, false); t.wrapS = t.wrapT = T.RepeatWrapping; return t; }), leather = () => { const b = grain.clone(); b.repeat.set(16, 12); b.needsUpdate = true; return new T.MeshPhysicalMaterial({ color: '#17161a', roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35, bumpMap: b, bumpScale: 1.1, envMapIntensity: 1.3 }); };
+    const steel = new T.MeshStandardMaterial({ color: '#c9ced2', metalness: 1, roughness: 0.25, envMapIntensity: 2.2 }), open = (v) => 0.075 + 0.05 * v, out = (u, v, k) => { const q = torso(u, v), a = u * 6.2832; return [q[0] + Math.sin(a) * k, q[1] + k * 0.75 * smooth(0, 0.3, v), q[2] + Math.cos(a) * k]; };
+    loft(60, 130, (u, v) => { const o = open(v), w = 0.055 + 0.016 * Math.sin(u * 70 + v * 9) * smooth(0.1, 0.6, v); return out(o + u * (1 - 2 * o), 0.05 + v * 0.95, w); }, leather());
+    loft(16, 110, (u, v) => { const o = 0.085, a = o + u * (1 - 2 * o), q = out(a, 0.06, 0.07), t = v * 2, side = Math.min(1, Math.min(u, 1 - u) * 9), h = 0.24 * side + 0.05; const r = t < 1 ? [0.015 * t, h * t] : [0.03 + 0.11 * (t - 1), h - (t - 1) * h * 0.85]; const s = Math.sin(a * 6.2832), c = Math.cos(a * 6.2832); return [q[0] + s * r[0], q[1] + r[1], q[2] + c * r[0]]; }, leather()); // collar, folded over
+    for (const s of [1, -1]) { // lapel and zip along the open front
+      const edge = (v, k = 0.06) => out(s > 0 ? open(v) : 1 - open(v), 0.05 + v * 0.95, k); loft(24, 14, (u, v) => { const t = v * 0.62, q = edge(t, 0.075), w = 0.4 * Math.sin(Math.min(1, v * 1.25) * 2.6) * (1 - v * 0.55) * u; return [q[0] + s * w, q[1] + 0.09 * u * (1 - v), q[2] + 0.035 * Math.sin(u * 3.14) - w * 0.2]; }, leather());
+      add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 16 }, (_, i) => V(...edge(i / 15, 0.066)))), 90, 0.012, 8), steel)); for (let i = 0; i < 3; i++) { const q = out(s > 0 ? 0.2 : 0.8, 0.34 + i * 0.05, 0.075), m = add(new T.Mesh(new T.SphereGeometry(0.026, 18, 12), steel)); m.position.set(...q); }
+    }
   }
   /** Displacement of a skin vertex by the current expression. */
   disp(v, out) { out.set(0, 0, 0); if (v < 0) return out; for (let i = 0; i < this.inf.length; i++) { const w = this.inf[i]; if (Math.abs(w) < 0.002) continue; const m = this.base.mp[i]; out.x += m[v * 3] * w; out.y += m[v * 3 + 1] * w; out.z += m[v * 3 + 2] * w; } return out; }
   mood(name, t = 0.6) { // squint, browUp, browDown, smile, frown, open, sneer, stretch, upper
-    const K = { calm: [0, 0, 0, 0.06, 0, 0, 0, 0, 0], wince: [0.75, 0, 0.7, 0, 0.35, 0.02, 0.45, 0.25, 0.1], ouch: [1, 0.1, 1, 0, 0.35, 0.42, 0.95, 0.75, 0.55], happy: [0.35, 0.3, 0, 0.95, 0, 0.12, 0, 0, 0.25], bliss: [1.4, 0.35, 0, 0.6, 0, 0, 0, 0, 0], wow: [-0.8, 1, 0, 0.1, 0, 0.3, 0, 0, 0], cry: [1, 1, 0.45, 0, 1, 0.6, 0.55, 0.8, 0.65] }[name]; this.moodT = t; this.crying = name === 'cry'; this.goal = Object.fromEntries(['squint', 'up', 'down', 'smile', 'frown', 'open', 'sneer', 'stretch', 'upper'].map((k, i) => [k, K[i]])); this.shut = name === 'cry' ? 1 : name === 'bliss' ? 1 : name === 'ouch' ? 0.8 : name === 'wince' ? 0.25 : 0;
+    const rest = this.p.rest, K = name === 'calm' && rest ? rest : { calm: [0, 0, 0, 0.06, 0, 0, 0, 0, 0], wince: [0.75, 0, 0.7, 0, 0.35, 0.02, 0.45, 0.25, 0.1], ouch: [1, 0.1, 1, 0, 0.35, 0.42, 0.95, 0.75, 0.55], happy: [0.35, 0.3, 0, 0.95, 0, 0.12, 0, 0, 0.25], bliss: [1.4, 0.35, 0, 0.6, 0, 0, 0, 0, 0], wow: [-0.8, 1, 0, 0.1, 0, 0.3, 0, 0, 0], cry: [1, 1, 0.45, 0, 1, 0.6, 0.55, 0.8, 0.65] }[name]; this.moodT = t; this.crying = name === 'cry'; this.goal = Object.fromEntries(['squint', 'up', 'down', 'smile', 'frown', 'open', 'sneer', 'stretch', 'upper'].map((k, i) => [k, K[i]])); this.shut = name === 'cry' ? 1 : name === 'bliss' ? 1 : name === 'ouch' ? 0.8 : name === 'wince' ? 0.25 : 0;
   }
   update(dt, time, look) {
-    this.moodT -= dt; if (this.moodT <= 0) this.mood('calm', 1e9); const X = this.x; for (const k in this.goal) X[k] = damp(X[k], this.goal[k], k === 'open' ? 13 : 10, dt); X.shut = damp(X.shut || 0, this.shut, 13, dt); X.sob = damp(X.sob || 0, this.crying ? 1 : 0, 6, dt); X.wob = Math.sin(time * 7.5) * 0.5 + Math.sin(time * 23) * 0.16; const an = (this.anger || 0) * (1 - X.sob); X.an = damp(X.an || 0, an, 5, dt);
+    this.moodT -= dt; if (this.moodT <= 0) this.mood('calm', 1e9); const X = this.x; for (const k in this.goal) X[k] = damp(X[k], this.goal[k], k === 'open' ? 13 : 10, dt); X.shut = damp(X.shut || 0, this.shut, 13, dt); X.sob = damp(X.sob || 0, this.crying ? 1 : 0, 6, dt); X.wob = Math.sin(time * 7.5) * 0.5 + Math.sin(time * 23) * 0.16; if (this.p.rest?.[3] > 0.5 && !this.crying) X.smile = Math.max(X.smile, 0.4 - 0.4 * (this.anger || 0)); const an = (this.anger || 0) * (1 - X.sob); X.an = damp(X.an || 0, an, 5, dt);
     this.blinkIn -= dt; if (this.blinkIn < -0.18) this.blinkIn = 1.8 + Math.random() * 3.6; const b = this.blinkIn < 0 ? Math.sin((-this.blinkIn / 0.18) * Math.PI) : 0; X.blink = Math.max(b, X.shut);
     // eyes jump, they do not glide
     this.sac = (this.sac || 0) - dt; const L = look ? [clamp(look[0] * 0.55, -0.55, 0.55), clamp((look[1] - 0.25) * 0.42, -0.4, 0.28)] : [Math.sin(time * 0.37) * 0.16, Math.sin(time * 0.29) * 0.06]; if (this.sac <= 0 || Math.hypot(L[0] - this.look[0], L[1] - this.look[1]) > 0.16) { this.look = [L[0] + (Math.random() - 0.5) * 0.02, L[1] + (Math.random() - 0.5) * 0.02]; this.sac = 0.25 + Math.random() * 0.6; } X.lx = damp(X.lx, this.look[0], 26, dt); X.ly = damp(X.ly, this.look[1], 26, dt); X.breath = Math.sin(time * 1.3);
+    for (const s of this.studs) s.m.position.copy(this.disp(s.v, s.o ||= V(0, 0, 0))).add(s.p);
     if (this.ring) this.ring.rotation.z = Math.sin(time * 2.1) * 0.05; this.pose();
   }
   pose() {
