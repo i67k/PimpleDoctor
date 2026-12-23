@@ -1,7 +1,7 @@
 // A room: who is in, what is being played, and who is in charge. The host runs
 // the Match; everybody else sends claims and receives its events.
 import { Net, NetError } from './net.js';
-import { Match, Bot, MAX_PLAYERS } from './sim.js';
+import { Match, Bot, MAX_PLAYERS, TOOLS } from './sim.js';
 import { PATIENTS } from './patients.js';
 import { makeRng, randomSeed } from './util.js';
 
@@ -81,7 +81,7 @@ export class Room {
       return;
     }
     if (!pl) return;
-    if (d.t === 'c') { const now = Date.now(); if (now - (pl.t0 || 0) > 1000) { pl.t0 = now; pl.n = 0; } if (++pl.n <= 60 && Number.isInteger(d.id) && Number.isInteger(d.q)) this.ref?.claim(from, d.id, d.q); }
+    if (d.t === 'c') { const now = Date.now(); if (now - (pl.t0 || 0) > 1000) { pl.t0 = now; pl.n = 0; } if (++pl.n <= 150 && Number.isInteger(d.id) && Number.isInteger(d.q)) this.ref?.claim(from, d.id, d.q); }
     else if (d.t === 'm' && validCursor(d.p)) this.moveCursor(from, d.p);
     else if (d.t === 'e' && Number.isInteger(d.n)) { this.net.all({ t: 'e', by: from, n: d.n }, from); this.ui.emote(from, d.n); }
   }
@@ -106,7 +106,7 @@ export class Room {
     const info = this.startInfo = { mode: this.mode, patients: this.mode === 'team' ? order : [order[0]], cd: 3 };
     this.changed(); this.net.all({ t: 'start', ...info, players: this.roster() }); this.ui.start({ ...info, players: this.roster(), me: this.me });
     this.ref?.stop(); this.ref = new Referee({ ...info, seed: randomSeed(), players: this.players }, (ev) => { this.net.all({ t: 'ev', ev }); this.ui.event(ev); if (ev.t === 'end') { this.phase = 'lobby'; const r = this.ref; setTimeout(() => r?.stop(), 0); this.ref = null; this.phaseEnd(); } });
-    this.botT = setInterval(() => { if (!this.ref) return clearInterval(this.botT); for (const b of this.ref.bots) if (this.ref.live) this.moveCursor(b.id, [...b.pos.map((v) => Math.round(v * 1000) / 1000), b.down ? 1 : 0]); }, 90);
+    this.botT = setInterval(() => { if (!this.ref) return clearInterval(this.botT); for (const b of this.ref.bots) if (this.ref.live) this.moveCursor(b.id, [...b.pos.map((v) => Math.round(v * 1000) / 1000), b.down ? 1 : 0, TOOLS.indexOf(b.tool)]); }, 90);
   }
   phaseEnd() { this.net.all({ t: 'room', players: this.roster(), mode: this.mode, phase: 'lobby', host: this.me }); this.ui.update(this); if (this.pub) setTimeout(() => { if (this.isHost && this.phase === 'lobby') this.autoStart(); }, 6000); }
 
@@ -139,4 +139,4 @@ export class Room {
   }
   leave() { this.run = null; this.gone = true; this.clearAuto(); clearInterval(this.botT); this.ref?.stop(); this.ref = null; this.net?.close(); this.net = null; this.players = []; }
 }
-const validCursor = (p) => p === 0 || (Array.isArray(p) && p.length === 4 && p.every((v) => Number.isFinite(v) && Math.abs(v) < 3));
+const validCursor = (p) => p === 0 || (Array.isArray(p) && p.length === 5 && !!TOOLS[p[4]] && p.slice(0, 4).every((v) => Number.isFinite(v) && Math.abs(v) < 3));

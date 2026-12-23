@@ -16,7 +16,7 @@ export class Sound {
       // a tiny room, so pops do not sound dry
       const ir = c.createBuffer(2, c.sampleRate * 0.5, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 4; }
       const rv = c.createConvolver(); rv.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.16; this.sfx.connect(rv); rv.connect(rg); rg.connect(comp);
-      this.initSquish(); this.apply(); this.step = 0; this.next = c.currentTime + 0.1; setInterval(() => this.schedule(), 40);
+      this.initSquish(); this.initMotor(); this.apply(); this.step = 0; this.next = c.currentTime + 0.1; setInterval(() => this.schedule(), 40);
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
@@ -41,6 +41,22 @@ export class Sound {
     const f2 = c.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 1900; const g = this.sqG = c.createGain(); g.gain.value = 0; s.connect(f); f.connect(f2); f2.connect(g); g.connect(this.sfx); s.start();
   }
   squish(p, moving) { if (!this.ctx) return; const t = this.ctx.currentTime; this.sqG.gain.setTargetAtTime(p > 0.05 ? (0.05 + moving * 0.26) * p * (0.55 + Math.random() * 0.75) : 0, t, 0.025); this.sqF.frequency.setTargetAtTime(260 + p * 380 + Math.random() * 380 * moving, t, 0.03); }
+
+  /** Suction motor and hissing steam, both follow a 0..1 level. */
+  initMotor() {
+    const c = this.ctx, g = this.moG = c.createGain(), o = this.moO = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(); g.gain.value = 0; o.type = 'sawtooth'; o2.type = 'triangle'; o.frequency.value = 92; o2.frequency.value = 185; f.type = 'lowpass'; f.frequency.value = 520; o.connect(f); o2.connect(f); f.connect(g); g.connect(this.sfx); o.start(); o2.start();
+    const s = c.createBufferSource(), h = this.moH = c.createBiquadFilter(), a = this.moA = c.createGain(); s.buffer = this.noise; s.loop = true; h.type = 'bandpass'; h.frequency.value = 1500; h.Q.value = 0.9; a.gain.value = 0; s.connect(h); h.connect(a); a.connect(this.sfx); s.start();
+  }
+  motor(p, sealed) { if (!this.ctx) return; const t = this.ctx.currentTime; this.moG.gain.setTargetAtTime(p * 0.13, t, 0.05); this.moO.frequency.setTargetAtTime(88 + p * (sealed ? 14 : 40), t, 0.06); this.air = p; this.moH.frequency.setTargetAtTime(sealed ? 800 : 1700, t, 0.05); this.moA.gain.setTargetAtTime(p * (sealed ? 0.06 : 0.12) + (this.st || 0) * 0.17, t, 0.05); }
+  steamOn(p) { this.st = p; if (this.ctx && !this.air) { const t = this.ctx.currentTime; this.moH.frequency.setTargetAtTime(4200, t, 0.05); this.moA.gain.setTargetAtTime(p * 0.17, t, 0.08); } }
+  prick() { this.hiss({ f: 5200, to: 1800, d: 0.035, v: 0.3, q: 2 }); this.tone({ f: 900, to: 240, d: 0.05, v: 0.16 }); }
+  pluck(big) { this.tone({ f: big ? 170 : 420, to: big ? 620 : 1500, d: 0.09, v: 0.4 }); this.hiss({ f: 1600, to: 500, d: 0.09, v: 0.25, q: 2 }); if (big) this.splat(0.6); }
+  slurp() { this.hiss({ f: 700, to: 2600, d: 0.09, v: 0.22, q: 5 }); this.tone({ f: 260, to: 760, d: 0.07, v: 0.12 }); }
+  crackle(v = 1) { this.hiss({ f: 1800 + Math.random() * 3200, d: 0.018 + Math.random() * 0.02, v: 0.22 * v, q: 3 }); }
+  rip() { this.hiss({ f: 900, to: 5200, d: 0.2, v: 0.6, q: 0.8 }); }
+  pat() { this.hiss({ type: 'lowpass', f: 900, to: 260, d: 0.12, v: 0.4 }); }
+  swipe() { this.hiss({ f: 2100, to: 1100, d: 0.1, v: 0.1, q: 0.8 }); }
+  ready() { this.tone({ f: hz(84), d: 0.12, v: 0.12, type: 'triangle' }); }
 
   pop(combo, big) { const n = PENTA[Math.min(combo, 40) % PENTA.length] + (combo > 10 ? 5 : 0), f = hz(60 + n);
     this.tone({ f: f * 0.55, to: f * 1.7, d: 0.085, glide: 0.055, v: big ? 0.5 : 0.34 }); this.hiss({ f: 2600, to: 700, d: 0.05, v: 0.2, q: 1.2 }); if (combo > 3) this.tone({ f: f * 2, d: 0.16, v: 0.05, type: 'triangle', at: 0.03 }); }

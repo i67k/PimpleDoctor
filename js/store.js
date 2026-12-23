@@ -1,8 +1,9 @@
 // Progress lives in localStorage only; nothing leaves the device.
 const KEY = 'pimpledoctor';
-const fresh = { v: 1, name: '', color: 0, xp: 0, stars: {}, best: {}, daily: {}, streak: 0, lastDay: '', sfx: true, music: true, vib: true, lang: '', seen: {} };
+const fresh = { v: 1, name: '', color: 0, xp: 0, stars: {}, best: {}, daily: {}, streak: 0, lastDay: '', sfx: true, music: true, vib: true, lang: '', assist: false, seen: {} };
 let data;
 try { data = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { data = { ...fresh }; }
+for (const k of ['stars', 'best']) if (data[k]?.gesell) { data[k].malte ??= data[k].gesell; delete data[k].gesell; } // renamed patient
 export const store = data;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode: keep it in memory */ } }
 
@@ -13,5 +14,6 @@ export const GLOVES = [
 /** Level 1 at 0 XP; every level takes 60 XP more than the one before. */
 export function level(xp) { let l = 1, need = 120; while (xp >= need) { xp -= need; l++; need += 60; } return { l, at: xp, need }; }
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const starsFor = (ix, score) => [700, 1800, 3500].filter((n) => score >= Math.round((n * (1 + ix * 0.07)) / 50) * 50).length;
-export const starGoals = (ix) => [700, 1800, 3500].map((n) => Math.round((n * (1 + ix * 0.07)) / 50) * 50);
+const GOALS = [1200, 4000, 9000];
+export const starsFor = (ix, score) => GOALS.filter((n) => score >= Math.round((n * (1 + ix * 0.07)) / 50) * 50).length;
+export const starGoals = (ix) => GOALS.map((n) => Math.round((n * (1 + ix * 0.07)) / 50) * 50);

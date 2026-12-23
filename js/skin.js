@@ -17,7 +17,7 @@ export class Skin {
     const v3 = () => Array.from({ length: MAX_PRESS }, () => new T.Vector3()), f = (value) => ({ value });
     this.u = { uMarks: f(this.markTex), uMarkN: f(0), uPress: f(v3()), uAxis: f(v3()), uForce: f(new Float32Array(MAX_PRESS)),
       tDetail: f(null), tTone: f(null), tHair: f(null), tWrinkle: f(null), uLip: f(new T.Color()), uBrow: f(new T.Color()), uStub: f(new T.Color()), uFlush: f(new T.Color('#b5301c')),
-      uBlood: f(1), uMel: f(1), uFreckle: f(0), uStubble: f(0), uBrowK: f(1), uAcne: f(0), uOil: f(0.5), uClean: f(0), uGlow: f(0), uWr: f(new T.Vector3()), uScalp: f(0), uLineup: f(0), uScalpC: f(new T.Color()) };
+      uBlood: f(1), uMel: f(1), uFreckle: f(0), uStubble: f(0), uBrowK: f(1), uAcne: f(0), uOil: f(0.5), uClean: f(0), uGlow: f(0), uWet: f(0), uWr: f(new T.Vector3()), uScalp: f(0), uLineup: f(0), uScalpC: f(new T.Color()) };
     this.ready = Promise.all(['detail', 'tone', 'hair', 'wrinkle'].map((n) => image(n, aniso))).then(([a, b, c, d]) => { this.u.tDetail.value = a; this.u.tTone.value = b; this.u.tHair.value = c; this.u.tWrinkle.value = d; });
     const m = this.mat = new T.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
     m.onBeforeCompile = (s) => {
@@ -36,18 +36,22 @@ export class Skin {
           }
           for(int i=0;i<${MAX_PRESS};i++){
             float f=uForce[i]; if(f<0.004) continue; vec3 d=position-uPress[i]; if(dot(d,d)>0.3) continue;
-            blob(position,uPress[i]+uAxis[i],0.115,-0.05*f); blob(position,uPress[i]-uAxis[i],0.115,-0.05*f); blob(position,uPress[i],0.1,0.036*f);
-            vMark.x+=0.3*f*exp(-dot(d,d)*60.0); vec3 q=d-uAxis[i], w=d+uAxis[i]; vMark.x-=0.32*f*(exp(-dot(q,q)*190.0)+exp(-dot(w,w)*190.0));
+            float r=length(d)+1e-5, R=uAxis[i].x, w=R*.55, u=(r-R)/w, ring=exp(-u*u)*uAxis[i].y*f, mid=exp(-r*r/(R*R*.8))*uAxis[i].z*f, wide=.010*f*exp(-r*r/(R*R*9.0));
+            gH+=mid-ring-wide; gG+=(d/r)*(ring*2.0*u/w-mid*2.0*r/(R*R*.8)+wide*2.0*r/(R*R*9.0));
+            vMark.x+=.34*f*exp(-r*r/(R*R*1.1))-.26*f*exp(-u*u*1.4);
           }
           vec3 g=gG-normal*dot(gG,normal); objectNormal=normalize(normal-g);
         }`)
         .replace('#include <begin_vertex>', 'vec3 transformed = position + normal*gH;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         varying vec4 vInfo; varying vec3 vRest; varying vec3 vObj; varying vec2 vT; varying vec3 vMark;
-        uniform sampler2D tDetail,tTone,tHair,tWrinkle; uniform vec3 uLip,uBrow,uStub,uFlush,uWr,uScalpC; uniform float uBlood,uMel,uFreckle,uStubble,uBrowK,uAcne,uOil,uClean,uGlow,uScalp,uLineup;
+        uniform sampler2D tDetail,tTone,tHair,tWrinkle; uniform vec3 uLip,uBrow,uStub,uFlush,uWr,uScalpC; uniform float uBlood,uMel,uFreckle,uStubble,uBrowK,uAcne,uOil,uClean,uGlow,uWet,uScalp,uLineup;
         vec3 sN; float sLip,sCav,sOil,sFace; vec3 sAlb;
         float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
         float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+        uniform mat3 normalMatrix;
+        // beads of sweat, xyz = tilt of the surface, w = coverage
+        vec4 sweat(vec3 p,float dens){ vec3 i=floor(p); vec4 o=vec4(0.0); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 c=i+vec3(x,y,z); if(h31(c+3.1)>dens*.42) continue; vec3 q=c+.5+.6*(vec3(h31(c+1.7),h31(c+4.9),h31(c+8.1))-.5); float R=.13+.17*h31(c+6.3); vec3 d=(p-q)/R; float l=length(d); if(l<1.0){ float e=smoothstep(1.0,.82,l); o=vec4(d*e*1.15,e); } } return o; }
         // small inflamed spots, x = redness, y = height
         vec2 spots(vec3 p,float dens){ vec3 i=floor(p); vec2 o=vec2(0.0); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 c=i+vec3(x,y,z); float r=h31(c+7.7), on=smoothstep(r,r+.07,dens); if(on<=0.0) continue; vec3 q=c+.5+.7*(vec3(h31(c+1.3),h31(c+2.9),h31(c+5.1))-.5); float R=.14+.2*h31(c+9.1); float e=on*exp(-dot(p-q,p-q)/(R*R)); o+=vec2(e*(.45+.55*h31(c+3.3)),e*R); } return o; }`)
         .replace('#include <color_fragment>', `
@@ -55,7 +59,7 @@ export class Skin {
         sFace=smoothstep(0.0,.8,vInfo.z); vec4 dt=texture2D(tDetail,vT), tn=texture2D(tTone,vT), hr=texture2D(tHair,vT);
         dt=mix(vec4(.5,.5,.9,1.0),dt,sFace); tn=mix(vec4(.27,.38,0.0,1.0),tn,sFace); hr*=sFace;
         sLip=tn.b; sCav=dt.b; float calm=1.0-.42*uClean;
-        sOil=clamp(exp(-pow(vRest.x*2.6,2.0))*smoothstep(-1.1,-.2,vRest.y)*1.1+.1,0.0,1.0)*uOil;
+        sOil=clamp(exp(-pow(vRest.x*2.6,2.0))*smoothstep(-1.1,-.2,vRest.y)*1.1+.1,0.0,1.0)*uOil; vec4 dw=uWet>.01?sweat(vRest*26.0,uWet*smoothstep(.3,.62,vn(vRest*7.0+4.0))*sFace*(1.0-sLip)):vec4(0.0); float drop=dw.w; sOil=clamp(sOil+uWet*.35+drop*.8,0.0,1.4);
         float bl=(tn.r-.3)*uBlood*calm, me=(tn.g-.38)*uMel;
         vec3 col=diffuseColor.rgb*exp(-max(bl,-.1)*vec3(.10,.72,.58))*exp(-me*vec3(.26,.44,.58));
         vec2 ac=vec2(0.0); if(uAcne>0.0){ float zone=smoothstep(.12,.34,abs(vRest.x))*smoothstep(-1.2,-.75,vRest.y)*smoothstep(.12,-.05,vRest.y)+smoothstep(.62,.78,vRest.y)*.7; zone*=sFace*(1.0-sLip)*smoothstep(.1,.35,vRest.z); ac=spots(vRest*17.0,.34*uAcne*zone)+.7*spots(vRest*31.0+3.0,.2*uAcne*zone); ac*=1.0-.55*uClean; col*=exp(-ac.x*vec3(.12,.95,.8)); }
@@ -69,7 +73,7 @@ export class Skin {
             sc=smoothstep(-aa,aa,e)*mix(.0,1.15,smoothstep(low-.02,.86,vRest.y))*(.82+.36*vn(vRest*vec3(150.0,90.0,150.0))); sc=min(sc,1.15); } col=mix(col,uScalpC*.55,sc*.8*uScalp); }
         col=mix(col,col*vec3(1.0,.42,.34),clamp(vMark.x,-.5,1.0)*.72); if(vMark.x<0.0) col=mix(col,col*1.18+.03,min(1.0,-vMark.x*2.0));
         col=mix(col,vec3(.62,.13,.07),clamp(vMark.z*.34,0.0,.45)); col=mix(col,vec3(.93,.76,.42),clamp(vMark.y,0.0,.9));
-        col*=mix(1.0,sCav,.36); sAlb=col; diffuseColor.rgb=col;`)
+        col*=mix(1.0,sCav,.36); { float g=dot(col,vec3(.3,.59,.11)); col=mix(vec3(g),col,.86)*vec3(.97,1.0,1.03); } sAlb=col; diffuseColor.rgb=col;`)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(.6,.43,sOil)+.1*(1.0-sCav)-.05*uClean; roughnessFactor=mix(roughnessFactor,.33,sLip)-clamp(vMark.z,0.0,1.0)*.14-ac.x*.05+(vn(vRest*13.0)-.5)*.09; roughnessFactor=clamp(roughnessFactor,.2,.9);`)
         .replace('#include <normal_fragment_maps>', `sN=normal;
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vT),s1=dFdy(vT); vec3 N=normal; vec3 q1p=cross(q1,N),q0p=cross(N,q0); vec3 tt=q1p*s0.x+q0p*s1.x, bb=q1p*s0.y+q0p*s1.y; float dd=max(dot(tt,tt),dot(bb,bb)); float sc=dd==0.0?0.0:inversesqrt(dd);
@@ -77,7 +81,7 @@ export class Skin {
           if(sFace<.99){ vec2 n2=vec2(vn(vRest*70.0),vn(vRest*70.0+9.0))-.5; sl+=n2*.16*(1.0-sFace); }
           vec3 wn=texture2D(tWrinkle,vT).rgb*sFace; float hgt=-dot(wn,uWr)*.011+ac.y*.03; vec2 dh=vec2(dFdx(hgt),dFdy(hgt)); vec3 grad=(q1p*dh.x+q0p*dh.y)*sign(dot(q0,q1p)); float det=dot(q0,q1p);
           normal=normalize(N+(tt*sl.x+bb*sl.y)*sc*(1.0-.25*uClean)); normal=normalize(abs(det)*normal-grad*1.0);
-          sCav*=1.0-.22*clamp(dot(wn,uWr),0.0,1.0); }`)
+          sCav*=1.0-.22*clamp(dot(wn,uWr),0.0,1.0); normal=normalize(normal+normalMatrix*dw.xyz*.85); }`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
         void RE_Direct_Skin(const in IncidentLight l,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial mt,inout ReflectedLight rl){
           PhysicalMaterial a=mt; ReflectedLight r=ReflectedLight(vec3(0.0),vec3(0.0),vec3(0.0),vec3(0.0));
@@ -86,7 +90,7 @@ export class Skin {
           rl.directSpecular+=sp*sCav*vInfo.x;
           // light travels furthest in red: soften the normal and wrap per channel
           vec3 nl=vec3(dot(normalize(mix(gn,sN,.9)),l.direction),dot(normalize(mix(gn,sN,.55)),l.direction),dot(normalize(mix(gn,sN,.35)),l.direction));
-          vec3 w=vec3(.40,.15,.08); vec3 d=max(vec3(0.0),(nl+w)/((1.0+w)*(1.0+w))); d=mix(d,d*d*(3.0-2.0*d),.18);
+          vec3 w=vec3(.34,.16,.10); vec3 d=max(vec3(0.0),(nl+w)/((1.0+w)*(1.0+w))); d=mix(d,d*d*(3.0-2.0*d),.18);
           rl.directDiffuse+=l.color*d*RECIPROCAL_PI*mt.diffuseColor;
           rl.directDiffuse+=l.color*uFlush*sqrt(sAlb.r)*vInfo.y*vInfo.y*max(0.0,dot(-sN,l.direction)*.6+.35)*.1;
         }
